@@ -126,6 +126,25 @@ def main():
          '#endif\n'
          '    for (int p = 2; p < GENESIS_SIM_MAX_PLAYERS; p++)',
          1),
+        # 7. Capture-mode mkdir via system(): system() is explicitly
+        #    unavailable on iOS (run 4 build.log, main.c:2935). Use
+        #    mkdir(2) directly; capture mode is unused on device but
+        #    the call must compile.
+        ("capture-mkdir-include",
+         '#include <time.h>\n',
+         '#include <time.h>\n'
+         '#ifdef SONIC_IOS_OVERLAY\n'
+         '#include <sys/stat.h>  /* mkdir(2), system() unavailable on iOS */\n'
+         '#endif\n',
+         1),
+        ("capture-mkdir-ios",
+         '            (void)system(mk);',
+         '#ifdef SONIC_IOS_OVERLAY\n'
+         '            (void)mkdir(capture_out, 0777);\n'
+         '#else\n'
+         '            (void)system(mk);\n'
+         '#endif',
+         1),
     ]
     patch(main_c, edits)
 
