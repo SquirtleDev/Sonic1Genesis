@@ -39,14 +39,15 @@ int main(int argc, char **argv) {
   /* D-pad + face + swipe */
   sonic_shell_touch(0, 140, H - 104, W, H);
   CHECK(sonic_shell_pad() & PAD_RIGHT, "dpad right");
-  sonic_shell_touch(1, 724, H - 78, W, H);
+  sonic_shell_touch(1, 713, H - 86, W, H);
   CHECK(sonic_shell_pad() & PAD_A, "swipe to A (arc low-left)");
   sonic_shell_touch(2, 0, 0, W, H);
   CHECK(sonic_shell_pad() == 0, "release clears pad");
-  /* A/B/C/START all inside right black bar (x>=682), pad fires */
-  sonic_shell_touch(0, 802, H - 158, W, H);
+  /* A/B/C Genesis arc, no overlap: r=25, centers A(713,H-86) B(763,H-112)
+   * C(813,H-138), center distance ~56 > diameter 50, all in right bar */
+  sonic_shell_touch(0, 813, H - 138, W, H);
   CHECK(sonic_shell_pad() & PAD_C, "C arc high-right in right bar");
-  sonic_shell_touch(1, 763, H - 118, W, H);
+  sonic_shell_touch(1, 763, H - 112, W, H);
   CHECK(sonic_shell_pad() & PAD_B, "swipe to B in right bar");
   sonic_shell_touch(1, 763, 128, W, H);
   CHECK(sonic_shell_pad() & PAD_START, "START in right bar");

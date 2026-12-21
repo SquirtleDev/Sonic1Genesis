@@ -245,17 +245,20 @@ static int layout(Btn *b, int w, int h) {
                   30 * u + g_set.dy[3], 0, pw, 38 * u, "CHEAT", 1, 0 };
   b[n++] = (Btn){ clampi(rc + g_set.dx[3], w - sb + pw / 2 + 4 * u, w - pw / 2 - 4 * u),
                   30 * u + g_set.dy[3], 0, pw, 38 * u, "SET", 2, 0 };
-  /* A/B/C rising arc like the real Genesis pad (offset 1):
-   * A low-left, B middle, C high-right, all fully in the bar */
-  int r = 34 * u; if (r > sb / 2 - 40 * u) r = sb / 2 - 40 * u; if (r < 18 * u) r = 18 * u;
-  int spread = sb / 2 - r - 8 * u; if (spread < 0) spread = 0;
-  int bx = rc + g_set.dx[1], by = h - 118 * u + g_set.dy[1];
+  /* A/B/C like the real Genesis 3-button pad (offset 1): three equal
+   * domes in a shallow rising arc, A low-left, B middle, C high-right,
+   * with a real gap between domes -- never overlapping. Sized from
+   * the bar: diameter 50, center step 50 across / 26 up (center
+   * distance ~56, ~6 gap) on a 162-wide bar, scaled down if narrower. */
+  int r = (sb - 12 * u) / 6; if (r > 26 * u) r = 26 * u; if (r < 14 * u) r = 14 * u;
+  int spread = 2 * r, rise = r * 26 / 25;
+  int bx = rc + g_set.dx[1], by = h - 112 * u + g_set.dy[1];
   b[n++] = (Btn){ clampi(bx - spread, w - sb + r + 4 * u, w - r - 4 * u),
-                  by + 40 * u, r, 0, 0, "A", 0, PAD_A };
+                  by + rise, r, 0, 0, "A", 0, PAD_A };
   b[n++] = (Btn){ clampi(bx, w - sb + r + 4 * u, w - r - 4 * u),
                   by, r, 0, 0, "B", 0, PAD_B };
   b[n++] = (Btn){ clampi(bx + spread, w - sb + r + 4 * u, w - r - 4 * u),
-                  by - 40 * u, r, 0, 0, "C", 0, PAD_C };
+                  by - rise, r, 0, 0, "C", 0, PAD_C };
   /* START angled pill in right bar (offset 2) */
   b[n++] = (Btn){ clampi(rc + g_set.dx[2], w - sb + 48 * u, w - 48 * u),
                   128 * u + g_set.dy[2], 0, 88 * u, 34 * u, "START", 0, PAD_START };
@@ -304,8 +307,8 @@ static void draw_shells(int w, int h) {
   /* grip lines lower left bar, clear of the D-pad dish */
   if (g_mode == SHELL_CONTROLS || g_mode == SHELL_EDIT)
     for (int i = 0; i < 3; i++)
-      stroke_segment(24 * u, h - 196 * u + i * 10 * u, sb - 24 * u,
-                     h - 196 * u + i * 10 * u, 3 * u,
+      stroke_segment(24 * u, h - 212 * u + i * 10 * u, sb - 24 * u,
+                     h - 212 * u + i * 10 * u, 3 * u,
                      darkish() ? 0x1C1C22 : 0x9A9AA1, 200);
 }
 static void func_pill(const Btn *b, const char *label, int pressed, int alpha) {
@@ -339,7 +342,7 @@ static void abc_button(const Btn *b, int pressed, int alpha) {
     if (pressed) c = mixc(c, 0x000000, 80);
     blend_px(i, j, c, (int)(a * alpha));
   }
-  draw_text_c(b->x, (int)cy, b->label, 72 * u, letter_rgb(), alpha);
+  draw_text_c(b->x, (int)cy, b->label, 64 * u, letter_rgb(), alpha);
 }
 /* Small angled START pill, label above on the shell like the pad */
 static void start_pill(const Btn *b, int pressed, int alpha) {
@@ -432,8 +435,8 @@ static void draw_controls(int w, int h) {
   Btn b[8]; int n = layout(b, w, h);
   if (g_set.style != STYLE_NONE) {
     int u = h / 390; if (u < 1) u = 1;
-    stroke_segment(b[2].x - 10 * u, b[2].y + 46 * u, b[4].x + 10 * u,
-                   b[4].y + 46 * u, 5 * u, accent_bot(), 200);
+    stroke_segment(b[2].x - 6 * u, b[2].y + b[2].r + 9 * u, b[4].x + 6 * u,
+                   b[4].y + b[4].r + 9 * u, 5 * u, accent_bot(), 200);
   }
   draw_dpad(w, h, alpha);
   for (int i = 0; i < n; i++) {
