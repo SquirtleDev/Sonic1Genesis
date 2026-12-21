@@ -1,7 +1,8 @@
-/* Sonic 1 Genesis iOS shell: transparent overlay controls, menus,
+/* Sonic 1 Genesis iOS shell: black-sidebar controls, menus,
  * ROM identity check, GENESIS.log. Engine-agnostic: the Genesis core
  * supplies a 320x224 RGBA frame and reads the pad bitmask; this shell
- * composites it 4:3 full-height and draws controls over it.
+ * composites it 4:3 full-height centered;
+ * ALL controls live in the black side bars, none over the game.
  * No ROM or ROM-derived code lives in this repository. */
 #ifndef SONIC_SHELL_H
 #define SONIC_SHELL_H
@@ -34,7 +35,7 @@ uint16_t sonic_shell_macro_pad(void);
 int sonic_shell_touch(int phase, int x, int y, int fb_w, int fb_h);
 /* Composite game frame (320x224 RGBA, may be NULL for no-ROM screen)
  * into fb (RGBA, fb_w x fb_h). Game rect is exact 4:3, full height,
- * never stretched; controls are transparent overlays. */
+ * never stretched; controls only in the black side bars. */
 void sonic_shell_render(uint32_t *fb, int fb_w, int fb_h,
                         const uint32_t *game320x224);
 /* Controls/menus only on transparent (alpha=0) background, for SDL

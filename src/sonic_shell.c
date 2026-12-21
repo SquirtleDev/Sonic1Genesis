@@ -139,24 +139,37 @@ static void draw_text_c(int cx, int cy, const char *s, int scale_pct, uint32_t r
 /* ---------- layout ---------- */
 typedef struct { int x, y, r; const char *label; int action; uint16_t pad; } Btn;
 /* actions: 0 pad, 1 CHEAT, 2 SET, 3 BACK, 4 DONE, 5 RESET */
+/* Black sidebar width: game is exact 4:3 full-height centered, so
+ * each side bar is (w - 4h/3)/2 (162pt on 844x390). ALL controls
+ * live inside the bars; nothing overlays the game. Layout-editor
+ * offsets are clamped so dragged controls stay in their bar. */
+static int sidebar_w(int w, int h) { int sb = (w - h * 4 / 3) / 2; return sb > 0 ? sb : 0; }
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static int layout(Btn *b, int w, int h) {
   int u = h / 390; if (u < 1) u = 1;
+  int sb = sidebar_w(w, h), lc = sb / 2, rc = w - sb / 2;
   int n = 0;
-  /* top bar group (offset 3) */
-  b[n++] = (Btn){ 54*u + g_set.dx[3], 26*u + g_set.dy[3], 20*u, "CHEAT", 1, 0 };
-  b[n++] = (Btn){ w - 54*u + g_set.dx[3], 26*u + g_set.dy[3], 20*u, "SET", 2, 0 };
-  /* A B C arc right (offset 1), Genesis order A left-low B mid C right-high */
-  int ax = w - 196*u + g_set.dx[1], ay = h - 78*u + g_set.dy[1];
-  b[n++] = (Btn){ ax, ay, 30*u, "A", 0, PAD_A };
-  b[n++] = (Btn){ ax + 62*u, ay - 26*u, 30*u, "B", 0, PAD_B };
-  b[n++] = (Btn){ ax + 124*u, ay - 52*u, 30*u, "C", 0, PAD_C };
-  /* Start pill top-center-right (offset 2) */
-  b[n++] = (Btn){ w/2 + 150*u + g_set.dx[2], 26*u + g_set.dy[2], 20*u, "START", 0, PAD_START };
+  /* top bar group (offset 3): CHEAT left bar, SET right bar */
+  b[n++] = (Btn){ clampi(lc + g_set.dx[3], 24*u, sb - 24*u), 26*u + g_set.dy[3], 20*u, "CHEAT", 1, 0 };
+  b[n++] = (Btn){ clampi(rc + g_set.dx[3], w - sb + 24*u, w - 24*u), 26*u + g_set.dy[3], 20*u, "SET", 2, 0 };
+  /* A B C triangle inside right bar (offset 1): B top-center,
+   * A bottom-left, C bottom-right, all fully in the bar */
+  int bx = rc + g_set.dx[1], by = h - 168*u + g_set.dy[1];
+  int r = 30*u; if (r > sb/2 - 34*u) r = sb/2 - 34*u; if (r < 18*u) r = 18*u;
+  int spread = sb/2 - r - 6*u; if (spread < 0) spread = 0;
+  b[n++] = (Btn){ clampi(bx - spread, w - sb + r, w - r), by + 84*u, r, "A", 0, PAD_A };
+  b[n++] = (Btn){ clampi(bx, w - sb + r, w - r), by, r, "B", 0, PAD_B };
+  b[n++] = (Btn){ clampi(bx + spread, w - sb + r, w - r), by + 84*u, r, "C", 0, PAD_C };
+  /* Start pill in right bar under SET (offset 2) */
+  b[n++] = (Btn){ clampi(rc + g_set.dx[2], w - sb + 24*u, w - 24*u), 82*u + g_set.dy[2], 20*u, "START", 0, PAD_START };
   return n;
 }
 static void dpad_center(int w, int h, int *cx, int *cy, int *r) {
   int u = h / 390; if (u < 1) u = 1;
-  *cx = 92*u + g_set.dx[0]; *cy = h - 104*u + g_set.dy[0]; *r = 58*u; (void)w;
+  int sb = sidebar_w(w, h);
+  *r = 58*u; if (*r + 10*u > sb/2) *r = sb/2 - 10*u;
+  *cx = clampi(sb/2 + g_set.dx[0], *r + 10*u, sb - *r - 10*u);
+  *cy = h - 104*u + g_set.dy[0];
 }
 static int panel_alpha(void) { return g_set.style == STYLE_NONE ? 0 : 120 * g_set.opacity / 100; }
 static uint32_t panel_rgb(void) { return g_set.style == STYLE_WHITE ? 0xE8E8E8 : 0x101014; }
@@ -195,36 +208,43 @@ static const char *kCheats[] = { "LEVEL SELECT", "DEBUG MODE" };
 static const char *kSettings[] = { "STYLE", "OPACITY", "SWIPE BTNS", "HAPTICS", "EDIT LAYOUT" };
 static void draw_menu(int w, int h, int mode) {
   int u = h / 390; if (u < 1) u = 1;
+  int sb = sidebar_w(w, h);
   int count = mode == SHELL_CHEATS ? 2 : 5;
-  fill_rect(0, 0, w/2 - 90*u, h, panel_rgb(), 200);
-  fill_rect(w/2 + 90*u, 0, w/2 - 90*u, h, panel_rgb(), 200);
-  draw_text_c(70*u, 26*u, "BACK", 44, ink_rgb(), 255);
-  draw_text_c(w - 70*u, 26*u, "BACK", 44, ink_rgb(), 255);
-  draw_text_c(w/4, 64*u, mode == SHELL_CHEATS ? "CHEATS" : "SETTINGS", 52, ink_rgb(), 255);
+  /* panels are the black bars only; game center stays uncovered */
+  fill_rect(0, 0, sb, h, panel_rgb(), 235);
+  fill_rect(w - sb, 0, sb, h, panel_rgb(), 235);
+  draw_text_c(sb/2, 26*u, "BACK", 44, ink_rgb(), 255);
+  draw_text_c(w - sb/2, 26*u, "BACK", 44, ink_rgb(), 255);
+  draw_text_c(sb/2, 66*u, mode == SHELL_CHEATS ? "CHEATS" : "SETTINGS", 40, ink_rgb(), 255);
   for (int i = 0; i < count; i++) {
     int left = i % 2 == 0;
-    int x = left ? w/4 : 3*w/4, y = 110*u + (i/2) * 52*u;
+    int x = left ? sb/2 : w - sb/2, y = 116*u + (i/2) * 54*u;
     const char *label = mode == SHELL_CHEATS ? kCheats[i] : kSettings[i];
     char buf[64];
     if (mode == SHELL_SETTINGS) {
       if (i == 0) snprintf(buf, sizeof buf, "STYLE %s",
         g_set.style == STYLE_WHITE ? "WHITE" : g_set.style == STYLE_DARK ? "DARK" : "NONE");
       else if (i == 1) snprintf(buf, sizeof buf, "OPACITY %d%%", g_set.opacity);
-      else if (i == 2) snprintf(buf, sizeof buf, "SWIPE BTNS %s", g_set.swipe ? "ON" : "OFF");
+      else if (i == 2) snprintf(buf, sizeof buf, "SWIPE %s", g_set.swipe ? "ON" : "OFF");
       else if (i == 3) snprintf(buf, sizeof buf, "HAPTICS %s", g_set.haptics ? "ON" : "OFF");
       else snprintf(buf, sizeof buf, "EDIT LAYOUT");
       label = buf;
     }
-    draw_text_c(x, y, label, 40, ink_rgb(), 255);
+    draw_text_c(x, y, label, 34, ink_rgb(), 255);
   }
-  if (mode == SHELL_CHEATS)
-    draw_text_c(w/2, h - 30*u, "TITLE SCREEN CODES", 34, ink_rgb(), 200);
+  if (mode == SHELL_CHEATS) {
+    draw_text_c(w - sb/2, h - 52*u, "TITLE SCREEN", 30, ink_rgb(), 200);
+    draw_text_c(w - sb/2, h - 26*u, "CODES", 30, ink_rgb(), 200);
+  }
 }
 static void draw_edit_bar(int w, int h) {
   int u = h / 390; if (u < 1) u = 1;
-  draw_text_c(w/2, 26*u, "DRAG CONTROLS", 44, ink_rgb(), 255);
-  draw_text_c(70*u, 26*u, "RESET", 44, ink_rgb(), 255);
-  draw_text_c(w - 70*u, 26*u, "DONE", 44, ink_rgb(), 255);
+  int sb = sidebar_w(w, h);
+  fill_rect(0, 0, sb, 56*u, panel_rgb(), 200);
+  fill_rect(w - sb, 0, sb, 56*u, panel_rgb(), 200);
+  draw_text_c(sb/2, 26*u, "RESET", 44, ink_rgb(), 255);
+  draw_text_c(w - sb/2, 26*u, "DONE", 44, ink_rgb(), 255);
+  draw_text_c(sb/2, 82*u, "DRAG", 34, ink_rgb(), 200);
   draw_controls(w, h);
 }
 void sonic_shell_render(uint32_t *fb, int fb_w, int fb_h, const uint32_t *game) {
@@ -308,12 +328,13 @@ int sonic_shell_touch(int phase, int x, int y, int w, int h) {
   int u = h / 390; if (u < 1) u = 1;
   if (g_mode == SHELL_CHEATS || g_mode == SHELL_SETTINGS) {
     if (phase != 0) return 0;
-    if (y < 52*u && (x < 140*u || x > w - 140*u)) {
+    int sb = sidebar_w(w, h);
+    if (y < 52*u && (x < sb || x > w - sb)) {
       g_mode = SHELL_CONTROLS; sonic_shell_log("[ui] BACK -> controls"); return 1; }
     int count = g_mode == SHELL_CHEATS ? 2 : 5;
     for (int i = 0; i < count; i++) {
-      int ix = (i % 2 == 0) ? w/4 : 3*w/4, iy = 110*u + (i/2) * 52*u;
-      if (abs(x - ix) < w/4 && abs(y - iy) < 26*u) {
+      int ix = (i % 2 == 0) ? sb/2 : w - sb/2, iy = 116*u + (i/2) * 54*u;
+      if (abs(x - ix) < sb/2 && abs(y - iy) < 27*u) {
         if (g_mode == SHELL_CHEATS) cheat_press(i); else setting_press(i);
         return 1; }
     }
@@ -321,14 +342,15 @@ int sonic_shell_touch(int phase, int x, int y, int w, int h) {
   }
   if (g_mode == SHELL_EDIT) {
     if (phase == 0) {
-      if (y < 52*u && x > w - 140*u) { g_mode = SHELL_CONTROLS; save_settings();
+      int sb = sidebar_w(w, h);
+      if (y < 52*u && x > w - sb) { g_mode = SHELL_CONTROLS; save_settings();
         sonic_shell_log("[ui] layout DONE"); return 1; }
-      if (y < 52*u && x < 140*u) { memset(g_set.dx,0,sizeof g_set.dx);
+      if (y < 52*u && x < sb) { memset(g_set.dx,0,sizeof g_set.dx);
         memset(g_set.dy,0,sizeof g_set.dy); save_settings(); return 1; }
       int cx, cy, r; dpad_center(w, h, &cx, &cy, &r);
       if (abs(x-cx) < r+20 && abs(y-cy) < r+20) g_edit_group = 0;
-      else if (x > w - 220*u && y > h/2) g_edit_group = 1;
-      else if (y < 60*u && x > w/2) g_edit_group = 2;
+      else if (x > w - sb && y > h/3) g_edit_group = 1;
+      else if (x > w - sb && y >= 52*u) g_edit_group = 2;
       else g_edit_group = 3;
       g_edit_last_x = x; g_edit_last_y = y; return 0;
     }

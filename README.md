@@ -57,11 +57,13 @@ ROM is interpreted on device, same model as the SNES ports.
 time (PolyForm Noncommercial upstream, never vendored here).
 What exists and is tested today:
 
-- Transparent overlay controls over an exact 4:3, full-height,
-  never-stretched game picture (Genesis renders 320×224; sidebars
-  would be too small on a phone, so controls overlay the edges).
+- Controls live in the black side bars (162pt each on iPhone
+  landscape) beside an exact 4:3, full-height, no-stretch game rect:
+  D-pad + CHEAT in the left bar, A/B/C triangle + START + SET in the
+  right bar, menus split across both bars. Nothing overlays the game;
+  layout-editor drags are clamped inside the bars.
 - Genesis 3-button layout: D-pad (tilts toward the pressed direction),
-  A/B/C arc, START, CHEAT and SET top buttons.
+  A/B/C triangle in the right bar, START, CHEAT and SET top buttons.
 - Press sink/darken animation, swipe-between-buttons (default on,
   toggle in settings), button haptics, nearest-center hit testing so
   one tap fires once.
@@ -123,7 +125,7 @@ cmake -S . -B build && cmake --build build
 ## Layout
 
 ```
-src/sonic_shell.*   overlay controls, menus, ROM check, GENESIS.log
+src/sonic_shell.*   sidebar controls, menus, ROM check, GENESIS.log
 src/sonic_dispatch_stub.c  empty dispatch for interpreter-only CI
 src/sonic_layout_stub.c    RAM layout from upstream game.toml
 scripts/fetch-engine.sh    pinned engine/title fetch (no ROM)

@@ -27,25 +27,37 @@ int main(int argc, char **argv) {
   CHECK(fb[162] == 0xFF2040C0u && fb[162 + 519] == 0xFF2040C0u, "4:3 full-height game rect");
   CHECK(fb[0] == 0xFF000000u, "side area black");
   /* CHEAT popup single-fire, BACK closes to controls only */
-  sonic_shell_touch(0, 54, 26, W, H); sonic_shell_touch(2, 54, 26, W, H);
+  sonic_shell_touch(0, 81, 26, W, H); sonic_shell_touch(2, 81, 26, W, H);
   CHECK(sonic_shell_mode() == SHELL_CHEATS, "CHEAT tap opens cheat popup");
-  sonic_shell_touch(0, 70, 26, W, H);
+  sonic_shell_touch(0, 81, 26, W, H);
   CHECK(sonic_shell_mode() == SHELL_CONTROLS, "BACK closes to controls");
   /* SET popup */
-  sonic_shell_touch(0, W - 54, 26, W, H); sonic_shell_touch(2, W - 54, 26, W, H);
+  sonic_shell_touch(0, W - 81, 26, W, H); sonic_shell_touch(2, W - 81, 26, W, H);
   CHECK(sonic_shell_mode() == SHELL_SETTINGS, "SET tap opens settings");
-  sonic_shell_touch(0, W - 70, 26, W, H);
+  sonic_shell_touch(0, W - 81, 26, W, H);
   CHECK(sonic_shell_mode() == SHELL_CONTROLS, "BACK from settings");
   /* D-pad + face + swipe */
-  sonic_shell_touch(0, 150, H - 104, W, H);
+  sonic_shell_touch(0, 140, H - 104, W, H);
   CHECK(sonic_shell_pad() & PAD_RIGHT, "dpad right");
-  sonic_shell_touch(1, W - 196, H - 78, W, H);
+  sonic_shell_touch(1, 718, H - 84, W, H);
   CHECK(sonic_shell_pad() & PAD_A, "swipe to A");
   sonic_shell_touch(2, 0, 0, W, H);
   CHECK(sonic_shell_pad() == 0, "release clears pad");
+  /* A/B/C/START all inside right black bar (x>=682), pad fires */
+  sonic_shell_touch(0, 808, H - 84, W, H);
+  CHECK(sonic_shell_pad() & PAD_C, "C in right bar");
+  sonic_shell_touch(1, 763, H - 168, W, H);
+  CHECK(sonic_shell_pad() & PAD_B, "swipe to B in right bar");
+  sonic_shell_touch(1, 763, 82, W, H);
+  CHECK(sonic_shell_pad() & PAD_START, "START in right bar");
+  sonic_shell_touch(2, 0, 0, W, H);
+  /* game rect untouched by controls: center + corners stay game color */
+  sonic_shell_render(fb, W, H, game);
+  CHECK(fb[W/2 + W*(H/2)] == 0xFF2040C0u && fb[162 + W*(H-1)] == 0xFF2040C0u
+        && fb[681] == 0xFF2040C0u, "no control pixels over game rect");
   /* cheat macro queues */
-  sonic_shell_touch(0, 54, 26, W, H); sonic_shell_touch(2, 54, 26, W, H);
-  sonic_shell_touch(0, W/4, 110, W, H); /* LEVEL SELECT */
+  sonic_shell_touch(0, 81, 26, W, H); sonic_shell_touch(2, 81, 26, W, H);
+  sonic_shell_touch(0, 81, 116, W, H); /* LEVEL SELECT in left bar */
   CHECK(sonic_shell_macro_pad() == PAD_UP, "level-select macro starts Up");
   /* screenshot PPM */
   sonic_shell_render(fb, W, H, game);
