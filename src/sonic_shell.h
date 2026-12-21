@@ -37,6 +37,9 @@ int sonic_shell_touch(int phase, int x, int y, int fb_w, int fb_h);
  * never stretched; controls are transparent overlays. */
 void sonic_shell_render(uint32_t *fb, int fb_w, int fb_h,
                         const uint32_t *game320x224);
+/* Controls/menus only on transparent (alpha=0) background, for SDL
+ * overlay compositing over the engine's own present. fb is ARGB8888. */
+void sonic_shell_render_overlay(uint32_t *fb, int fb_w, int fb_h);
 /* ROM identity: exact Sonic 1 REV00 (USA/Europe) only.
  * 524288 bytes, CRC32 f9394e97, header GM 00001009-00.
  * Returns 0 ok, else error code; msg filled for on-screen display. */

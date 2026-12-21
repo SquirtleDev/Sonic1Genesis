@@ -94,7 +94,8 @@ static void blend_px(int x, int y, uint32_t rgb, int alpha) {
   int r = ((d >> 16) & 255) + (int)(((rgb >> 16) & 255) - (int)((d >> 16) & 255)) * alpha / 255;
   int g = ((d >> 8) & 255) + (int)(((rgb >> 8) & 255) - (int)((d >> 8) & 255)) * alpha / 255;
   int b = (d & 255) + (int)((rgb & 255) - (int)(d & 255)) * alpha / 255;
-  g_fb[y * g_w + x] = 0xFF000000u | (r << 16) | (g << 8) | b;
+  int a = (int)(d >> 24) + alpha * (255 - (int)(d >> 24)) / 255;
+  g_fb[y * g_w + x] = ((uint32_t)a << 24) | (r << 16) | (g << 8) | b;
 }
 static void fill_rect(int x, int y, int w, int h, uint32_t rgb, int alpha) {
   for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) blend_px(i, j, rgb, alpha);
@@ -178,6 +179,7 @@ static void draw_controls(int w, int h) {
   for(int i=0;i<10*u;i++) fill_rect(cx+tx-i, cy+r-18*u-i, 2*i+1, 1, 0xFFFFFF, alpha/2);
   Btn b[8]; int n = layout(b, w, h);
   for (int i = 0; i < n; i++) {
+    if (g_mode == SHELL_EDIT && (b[i].action == 1 || b[i].action == 2)) continue;
     int pressed = (g_pressed_btn == i);
     int sink = pressed ? 3*u : 0;
     fill_circle(b[i].x, b[i].y + 4*u, b[i].r, 0x000000, panel_alpha());
@@ -244,6 +246,13 @@ void sonic_shell_render(uint32_t *fb, int fb_w, int fb_h, const uint32_t *game) 
   if (g_mode == SHELL_CHEATS || g_mode == SHELL_SETTINGS) draw_menu(fb_w, fb_h, g_mode);
   else if (g_mode == SHELL_EDIT) draw_edit_bar(fb_w, fb_h);
   else draw_controls(fb_w, fb_h);
+}
+void sonic_shell_render_overlay(uint32_t *fb, int fb_w, int fb_h) {
+  g_fb = fb; g_w = fb_w; g_h = fb_h;
+  for (int i = 0; i < fb_w * fb_h; i++) fb[i] = 0;
+  if (g_mode == SHELL_CHEATS || g_mode == SHELL_SETTINGS) draw_menu(fb_w, fb_h, g_mode);
+  else if (g_mode == SHELL_EDIT) draw_edit_bar(fb_w, fb_h);
+  else if (g_mode != SHELL_NOROM) draw_controls(fb_w, fb_h);
 }
 
 /* ---------- touch ---------- */

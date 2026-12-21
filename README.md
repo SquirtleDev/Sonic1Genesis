@@ -1,6 +1,6 @@
 # Sonic the Hedgehog — Sega Genesis iOS Port
 
-A native iOS port shell for **Sonic the Hedgehog** (Sega Genesis / Mega
+A native iOS port for **Sonic the Hedgehog** (Sega Genesis / Mega
 Drive, 1991), built the same way as the SNES ports: bring your own ROM,
 touch controls that never cover or stretch the game, cheat/settings
 menus, a fresh-every-boot log, and unsigned IPAs published to GitHub
@@ -38,8 +38,13 @@ next launch.
 
 ## Status — read this first
 
-**Engine gameplay verified on Linux (interpreter-only); iOS engine
-link not device-tested yet.** The pinned `segagenesisrecomp` engine +
+**Engine now linked into the iOS app; device test pending.**
+The CI build assembles the pinned engine + Sonic title + SDL2 (static,
+iOS) + this repo's touch overlay into one playable app
+(`ios/sonic_overlay.m` + `scripts/patch-engine-ios.py` hooks:
+touch in, overlay drawn before present, pad mask OR'd into the
+runner). **Engine gameplay verified on Linux (interpreter-only);
+iOS gameplay not claimed until a device test passes.** The pinned `segagenesisrecomp` engine +
 Sonic 1 title were built on Linux with
 `GENESIS_EXECUTION_PROFILE=lle` and run headlessly with the supplied
 REV00 ROM: title → Green Hill Zone gameplay, 100% interpreted
@@ -72,11 +77,14 @@ What exists and is tested today:
   increments per CI run. Bundle ID `com.sonic1.genesis`.
 - App icon: user-chosen cover option 4 (running key art + title), clean square, embedded in `ios/make_icon.py`.
 
-What does **not** work yet: the engine is not yet linked into the
-iOS app bundle (SDL2 iOS build + launcher/OpenGL exclusion + overlay
-input/present hooks are the remaining wiring), so the current IPA is
-still the shell. Linux gameplay above is real engine output, not a
-mock; iOS gameplay is not claimed until a device test passes.
+The same assembly (patched runner + title + stubs + overlay hooks)
+was built and run on Linux headlessly: title → Green Hill Zone,
+overlay drawing every frame, authentic 4:3 window (first boot seeds
+`settings.ini` fullscreen + widescreen off; the title otherwise
+defaults to widescreen "fit"). Stock Z80 sound driver is interpreted;
+the clone-driver sound mod and desktop recomp-ui launcher are not
+included. If the iOS build crashes or black-screens, send
+`GENESIS.log` from Files > On My iPhone > Sonic 1.
 
 ## Controls
 
@@ -119,8 +127,9 @@ src/sonic_shell.*   overlay controls, menus, ROM check, GENESIS.log
 src/sonic_dispatch_stub.c  empty dispatch for interpreter-only CI
 src/sonic_layout_stub.c    RAM layout from upstream game.toml
 scripts/fetch-engine.sh    pinned engine/title fetch (no ROM)
+scripts/patch-engine-ios.py  overlay hooks into fetched runner
+ios/sonic_overlay.m   SDL2main entry, ROM import, overlay hooks
 src/sonic_font.h    Noto Sans Display ExtraBold glyph atlas (font 4)
-ios/main.m          UIKit app: framebuffer, touch, document import
 ios/make_icon.py    cover-4 icon generator (embedded base64)
 tests/test_shell.c  Linux shell tests + controls screenshot
 ```
