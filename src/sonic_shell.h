@@ -35,6 +35,17 @@ uint16_t sonic_shell_macro_pad(void);
 /* Touch in framebuffer coordinates. phase: 0 down, 1 move, 2 up.
  * Returns 1 if a haptic tick should fire (button change / press). */
 int sonic_shell_touch(int phase, int x, int y, int fb_w, int fb_h);
+/* Multi-touch variant: id distinguishes simultaneous fingers
+ * (D-pad + A/B/C held together). phase/x/y as above. */
+int sonic_shell_touch_id(int phase, int x, int y, int fb_w, int fb_h,
+                         long long id);
+/* Undo SDL2's logical-size event-watch remap: with
+ * SDL_RenderSetLogicalSize(320,224) the renderer rewrites finger
+ * coords to be normalized to the letterboxed viewport, so touches
+ * in the black side bars arrive with x<0 or x>1. Given the renderer
+ * viewport rect, recover physical output pixels. */
+void sonic_touch_unmap(float fx, float fy, int vx, int vy, int vw, int vh,
+                       int *x, int *y);
 /* Composite game frame (320x224 RGBA, may be NULL for no-ROM screen)
  * into fb (RGBA, fb_w x fb_h). Game rect is exact 4:3, full height,
  * never stretched; controls only in the black side bars. */

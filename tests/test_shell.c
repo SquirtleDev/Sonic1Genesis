@@ -69,6 +69,38 @@ int main(int argc, char **argv) {
   sonic_shell_touch(0, 81, 30, W, H); sonic_shell_touch(2, 81, 30, W, H);
   sonic_shell_touch(0, 81, 101, W, H); /* LEVEL SELECT row, left bar */
   CHECK(sonic_shell_macro_pad() == PAD_UP, "level-select macro starts Up");
+  /* SDL logical-size touch remap: iPhone 14 output 1688x780, engine
+   * logical 320x224 -> viewport x=287 w=1114. Bar touches arrive
+   * x<0 / x>1; unmap must recover physical pixels (device bug:
+   * all sidebar buttons dead). */
+  { int x, y;
+    sonic_touch_unmap(-0.112f, 0.5f, 287, 0, 1114, 780, &x, &y);
+    CHECK(x > 150 && x < 175 && y == 390, "unmap left-bar touch x<0");
+    sonic_touch_unmap(1.022f, 0.5f, 287, 0, 1114, 780, &x, &y);
+    CHECK(x > 1410 && x < 1445, "unmap right-bar touch x>1");
+    sonic_touch_unmap(0.5f, 0.5f, 287, 0, 1114, 780, &x, &y);
+    CHECK(x == 844 && y == 390, "unmap center"); }
+  /* multitouch: D-pad held by finger 1, A by finger 2, release A
+   * keeps D-pad (run + jump) */
+  sonic_shell_touch_id(0, 140, H - 104, W, H, 11);
+  sonic_shell_touch_id(0, 713, H - 86, W, H, 22);
+  CHECK((sonic_shell_pad() & PAD_RIGHT) && (sonic_shell_pad() & PAD_A),
+        "multitouch dpad+A together");
+  sonic_shell_touch_id(2, 713, H - 86, W, H, 22);
+  CHECK((sonic_shell_pad() & PAD_RIGHT) && !(sonic_shell_pad() & PAD_A),
+        "release A keeps dpad");
+  sonic_shell_touch_id(2, 140, H - 104, W, H, 11);
+  CHECK(sonic_shell_pad() == 0, "release all clears pad");
+  /* device scale 1688x780 (u=2): unmapped bar pixels hit buttons */
+  { int x, y;
+    sonic_touch_unmap(-0.006f, 0.733f, 287, 0, 1114, 780, &x, &y);
+    sonic_shell_touch_id(0, x, y, 1688, 780, 33);
+    CHECK(sonic_shell_pad() & PAD_RIGHT, "device-scale dpad right via unmap");
+    sonic_shell_touch_id(2, x, y, 1688, 780, 33);
+    sonic_touch_unmap(1.022f, 0.779f, 287, 0, 1114, 780, &x, &y);
+    sonic_shell_touch_id(0, x, y, 1688, 780, 44);
+    CHECK(sonic_shell_pad() & PAD_A, "device-scale A via unmap");
+    sonic_shell_touch_id(2, x, y, 1688, 780, 44); }
   /* screenshot PPM */
   sonic_shell_render(fb, W, H, game);
   char path[512]; snprintf(path, sizeof path, "%s/controls.ppm", docs);

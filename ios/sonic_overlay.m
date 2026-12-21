@@ -215,9 +215,7 @@ static int run_no_rom_screen(void) {
 /* ---------- overlay hooks (patched runner calls these) ---------- */
 static SDL_Texture *g_overlay_tex = NULL;
 static int g_overlay_w = 0, g_overlay_h = 0;
-static SDL_TouchID g_touch_id;
-static SDL_FingerID g_finger_id;
-static int g_touch_active = 0;
+static int g_touch_log_left = 12;
 
 void sonic_ios_handle_event(const SDL_Event *ev, SDL_Renderer *renderer) {
   int phase;
@@ -226,22 +224,30 @@ void sonic_ios_handle_event(const SDL_Event *ev, SDL_Renderer *renderer) {
   else if (ev->type == SDL_FINGERUP) phase = 2;
   else return;
   if (ev->tfinger.touchId == SDL_MOUSE_TOUCHID) return;
-  if (phase == 0) {
-    if (g_touch_active) return; /* primary finger owns the pad */
-    g_touch_active = 1;
-    g_touch_id = ev->tfinger.touchId;
-    g_finger_id = ev->tfinger.fingerId;
-  } else {
-    if (!g_touch_active || ev->tfinger.touchId != g_touch_id ||
-        ev->tfinger.fingerId != g_finger_id)
-      return;
-    if (phase == 2) g_touch_active = 0;
-  }
   int ow = 0, oh = 0;
   SDL_GetRendererOutputSize(renderer, &ow, &oh);
   if (ow < 10 || oh < 10) return;
-  int x = (int)(ev->tfinger.x * ow), y = (int)(ev->tfinger.y * oh);
-  int tick = sonic_shell_touch(phase, x, y, ow, oh);
+  /* CRITICAL: engine sets SDL_RenderSetLogicalSize(320,224); SDL2's
+   * renderer event watch rewrites finger coords normalized to the
+   * letterboxed viewport, so bar touches arrive x<0 / x>1 (device:
+   * every sidebar button dead, no press animation). Invert through
+   * the viewport to physical output pixels, which is the space the
+   * overlay is rendered/hit-tested in. */
+  SDL_Rect vp;
+  SDL_RenderGetViewport(renderer, &vp);
+  if (vp.w < 10 || vp.h < 10) { vp.x = 0; vp.y = 0; vp.w = ow; vp.h = oh; }
+  int x, y;
+  sonic_touch_unmap(ev->tfinger.x, ev->tfinger.y, vp.x, vp.y, vp.w, vp.h,
+                    &x, &y);
+  if (g_touch_log_left > 0 && phase != 1) {
+    g_touch_log_left--;
+    sonic_shell_log("[touch] phase=%d raw=%.3f,%.3f vp=%d,%d,%d,%d "
+                    "out=%dx%d -> px=%d,%d",
+                    phase, ev->tfinger.x, ev->tfinger.y,
+                    vp.x, vp.y, vp.w, vp.h, ow, oh, x, y);
+  }
+  int tick = sonic_shell_touch_id(phase, x, y, ow, oh,
+                                  (long long)ev->tfinger.fingerId);
   if (tick && sonic_shell_settings()->haptics) {
     UIImpactFeedbackGenerator *gen = [[UIImpactFeedbackGenerator alloc]
         initWithStyle:UIImpactFeedbackStyleLight];

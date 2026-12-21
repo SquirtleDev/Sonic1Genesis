@@ -13,6 +13,8 @@ static uint16_t g_pad = 0;
 static char g_docs[1024] = ".";
 static int g_pressed_btn = -1;      /* face/start/top button index */
 static int g_pressed_dir = 0;       /* dpad direction bits held */
+/* Simultaneous fingers (D-pad + jump): one slot per finger id. */
+static struct { int active; long long id; int dir; int btn; } g_touch[4];
 static int g_edit_group = -1, g_edit_last_x, g_edit_last_y;
 /* cheat macro queue: (mask, frames) steps */
 static struct MacroStep { uint16_t mask; int frames; } g_macro[24];
@@ -666,7 +668,25 @@ static int dpad_dir(int x, int y, int w, int h) {
   if (abs(dy) > abs(dx) * 2) dir &= PAD_UP | PAD_DOWN;
   return dir;
 }
-int sonic_shell_touch(int phase, int x, int y, int w, int h) {
+void sonic_touch_unmap(float fx, float fy, int vx, int vy, int vw, int vh,
+                       int *x, int *y) {
+  *x = vx + (int)(fx * vw);
+  *y = vy + (int)(fy * vh);
+}
+static void touch_aggregate(int w, int h) {
+  Btn b[8]; layout(b, w, h);
+  g_pad = 0; g_pressed_dir = 0; g_pressed_btn = -1;
+  for (int i = 0; i < 4; i++) if (g_touch[i].active) {
+    g_pressed_dir |= g_touch[i].dir;
+    g_pad |= (uint16_t)g_touch[i].dir;
+    if (g_touch[i].btn >= 0) {
+      g_pressed_btn = g_touch[i].btn;
+      if (b[g_touch[i].btn].action == 0) g_pad |= b[g_touch[i].btn].pad;
+    }
+  }
+}
+int sonic_shell_touch_id(int phase, int x, int y, int w, int h,
+                         long long id) {
   int u = h / 390; if (u < 1) u = 1;
   if (g_mode == SHELL_CHEATS || g_mode == SHELL_SETTINGS) {
     int sb = sidebar_w(w, h);
@@ -708,19 +728,39 @@ int sonic_shell_touch(int phase, int x, int y, int w, int h) {
     if (phase == 2) { g_edit_group = -1; save_settings(); }
     return 0;
   }
-  /* controls / no-rom */
-  if (phase == 2) { g_pressed_btn = -1; g_pressed_dir = 0; g_pad = 0; return 0; }
+  /* controls / no-rom: per-finger slots, aggregate pad+press state */
+  int slot = -1;
+  for (int i = 0; i < 4; i++)
+    if (g_touch[i].active && g_touch[i].id == id) slot = i;
+  if (phase == 2) {
+    if (slot >= 0) g_touch[slot].active = 0;
+    touch_aggregate(w, h);
+    return 0;
+  }
+  if (slot < 0) {
+    if (phase != 0) return 0;
+    for (int i = 0; i < 4; i++) if (!g_touch[i].active) { slot = i; break; }
+    if (slot < 0) return 0;
+    g_touch[slot].active = 1; g_touch[slot].id = id;
+    g_touch[slot].dir = 0; g_touch[slot].btn = -1;
+  }
   if (phase == 1 && !g_set.swipe) return 0;
   int dir = dpad_dir(x, y, w, h);
   int btn = dir ? -1 : hit_btn(x, y, w, h);
-  int changed = (dir != g_pressed_dir) || (btn != g_pressed_btn);
-  g_pressed_dir = dir; g_pressed_btn = btn;
+  int changed = (dir != g_touch[slot].dir) || (btn != g_touch[slot].btn);
+  g_touch[slot].dir = dir; g_touch[slot].btn = btn;
   Btn b[8]; layout(b, w, h);
-  g_pad = (uint16_t)dir;
-  if (btn >= 0 && b[btn].action == 0) g_pad |= b[btn].pad;
-  if (phase == 0 && btn >= 0 && b[btn].action == 1) {
-    g_mode = SHELL_CHEATS; g_pad = 0; sonic_shell_log("[ui] CHEAT popup"); return 1; }
-  if (phase == 0 && btn >= 0 && b[btn].action == 2) {
-    g_mode = SHELL_SETTINGS; g_pad = 0; sonic_shell_log("[ui] SET popup"); return 1; }
+  if (phase == 0 && btn >= 0 && b[btn].action != 0) {
+    int action = b[btn].action;
+    memset(g_touch, 0, sizeof g_touch);
+    g_pressed_btn = -1; g_pressed_dir = 0; g_pad = 0;
+    g_mode = action == 1 ? SHELL_CHEATS : SHELL_SETTINGS;
+    sonic_shell_log("[ui] %s popup", action == 1 ? "CHEAT" : "SET");
+    return 1;
+  }
+  touch_aggregate(w, h);
   return changed && (dir || btn >= 0) ? 1 : 0;
+}
+int sonic_shell_touch(int phase, int x, int y, int w, int h) {
+  return sonic_shell_touch_id(phase, x, y, w, h, 0);
 }
