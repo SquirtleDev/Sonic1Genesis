@@ -54,6 +54,19 @@ jobs:
         with:
           name: build-log
           path: build.log
+      # Artifact/log downloads need auth; a prerelease asset is
+      # public, so the next failure is readable without signing in.
+      - name: Publish build log (failure only)
+        if: failure()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-log-${{ github.run_number }}
+          name: Build log — run ${{ github.run_number }} (failed)
+          prerelease: true
+          body: |
+            Build failed. First errors are in build.log.
+          files: build.log
+          fail_on_unmatched_files: false
       - name: Package unsigned IPA
         run: |
           APP=$(find build-ios -path '*Release-iphoneos*' -name '*.app' -type d | head -1)
