@@ -14,12 +14,14 @@ enum { PAD_UP=1,PAD_DOWN=2,PAD_LEFT=4,PAD_RIGHT=8,
 enum { SHELL_CONTROLS=0, SHELL_CHEATS=1, SHELL_SETTINGS=2,
        SHELL_EDIT=3, SHELL_NOROM=4 };
 enum { STYLE_WHITE=0, STYLE_DARK=1, STYLE_NONE=2 };
+enum { PAD_GENESIS=0, PAD_MEGADRIVE=1 };
 
 typedef struct {
-  int style;        /* STYLE_* panel tint behind controls */
+  int style;        /* STYLE_* sidebar shell: White / Dark / None */
   int opacity;      /* 20..100 */
   int swipe;        /* swipe between buttons, default on */
-  int haptics;
+  int haptics;      /* button haptics */
+  int pad;          /* PAD_*: Genesis / Mega Drive, color only */
   int dx[4], dy[4]; /* layout offsets: dpad, abc, start, top */
 } SonicSettings;
 

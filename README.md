@@ -59,19 +59,26 @@ What exists and is tested today:
 
 - Controls live in the black side bars (162pt each on iPhone
   landscape) beside an exact 4:3, full-height, no-stretch game rect:
-  D-pad + CHEAT in the left bar, A/B/C triangle + START + SET in the
+  D-pad + CHEAT in the left bar, A/B/C arc + START + SET in the
   right bar, menus split across both bars. Nothing overlays the game;
   layout-editor drags are clamped inside the bars.
-- Genesis 3-button layout: D-pad (tilts toward the pressed direction),
-  A/B/C triangle in the right bar, START, CHEAT and SET top buttons.
+- Genesis 3-button pad, SNES-port shell: charcoal D-pad cross in a
+  circular dish (tilts toward the pressed direction), big black
+  convex A/B/C domes in the rising arc with red swoosh, angled red
+  START pill, CHEAT/SET func pills, full-bleed sidebar shell with
+  seam/screws/grip lines, smooth anti-aliased plastic shading.
 - Press sink/darken animation, swipe-between-buttons (default on,
   toggle in settings), button haptics, nearest-center hit testing so
   one tap fires once.
 - CHEAT popup and SET popup split across both sides with BACK on both
   sides closing to controls only.
-- Settings: panel style **White / Dark / None**, opacity, swipe
-  toggle, haptics toggle, drag-to-position layout editor with
-  DONE/RESET. Settings persist.
+- Settings about the same as the SNES ports: **BTN HAPTIC**,
+  sidebar **White / Dark / None** (Dark default), **PAD STYLE
+  Genesis / Mega Drive** (color only), **OPACITY** slider,
+  **SWIPE BTNS** (default on), **EDIT LAYOUT** drag editor with
+  DONE/RESET and dashed group outlines. Settings persist. No CRT
+  row (the engine presents the game; the overlay cannot filter it)
+  and no hit haptics (no verified hit address) — nothing fake.
 - ROM import with exact REV00 identity check (size + header + CRC32).
 - `GENESIS.log` in Documents, truncated and rewritten every boot,
   flushed stage lines so the last line shows where it died.
