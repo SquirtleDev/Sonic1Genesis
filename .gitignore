@@ -1,0 +1,11 @@
+*.md.rom
+*.bin
+*.gen
+*.smd
+src/gen/
+build/
+build-ios/
+Payload/
+*.ipa
+GENESIS.log
+sonic_settings.ini
