@@ -59,7 +59,7 @@ device-tested.** What exists and is tested today:
   flushed stage lines so the last line shows where it died.
 - App version **1.0** (the actual game revision, REV00); build number
   increments per CI run. Bundle ID `com.sonic1.genesis`.
-- Placeholder app icon (gold ring) until a cover option is chosen.
+- App icon: user-chosen cover option 4 (running key art + title), clean square, embedded in `ios/make_icon.py`.
 
 What does **not** work yet: the Genesis engine itself (68000/VDP/Z80/
 YM2612 execution) is not integrated, so an imported ROM does not
@@ -110,7 +110,7 @@ cmake -S . -B build && cmake --build build
 src/sonic_shell.*   overlay controls, menus, ROM check, GENESIS.log
 src/sonic_font.h    Noto Sans Display ExtraBold glyph atlas (font 4)
 ios/main.m          UIKit app: framebuffer, touch, document import
-ios/make_icon.py    placeholder icon generator
+ios/make_icon.py    cover-4 icon generator (embedded base64)
 tests/test_shell.c  Linux shell tests + controls screenshot
 ```
 
