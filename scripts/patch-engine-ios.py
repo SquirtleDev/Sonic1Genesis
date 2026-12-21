@@ -128,6 +128,24 @@ def main():
          1),
     ]
     patch(main_c, edits)
+
+    # 7. HD GPU path is desktop OpenGL (SDL_opengl.h + ES2 shader
+    #    calls); iOS has no desktop GL. The file already ships a
+    #    no-op stub branch for Android/Emscripten -- route iOS there.
+    hd_gpu = (root / "segagenesisrecomp" / "runner" / "video"
+              / "genesis_hd_gpu.c")
+    if not hd_gpu.exists():
+        sys.exit(f"genesis_hd_gpu.c not found: {hd_gpu}")
+    patch(hd_gpu, [
+        ("hd-gpu-ios-stub",
+         "#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)\n"
+         "#include <SDL2/SDL_opengl.h>",
+         f"/* {MARK}: desktop OpenGL HD path off on iOS (stub below). */\n"
+         "#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__) "
+         "&& !defined(SONIC_IOS_OVERLAY)\n"
+         "#include <SDL2/SDL_opengl.h>",
+         1),
+    ])
     print("engine iOS patch complete")
 
 
