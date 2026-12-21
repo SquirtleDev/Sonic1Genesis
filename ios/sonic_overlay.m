@@ -321,6 +321,10 @@ int SDL_main(int argc, char *argv[]) {
                encoding:NSUTF8StringEncoding error:nil];
       sonic_shell_log("[boot] seeded settings.ini (fullscreen, 4:3)");
     }
+    /* CRT setting: engine present-time crt color model (GENESIS_SCREEN)
+     * is read once at runner start; scanlines toggle live in shell. */
+    if (sonic_shell_settings()->crt) setenv("GENESIS_SCREEN", "crt", 1);
+    sonic_shell_log("[boot] crt=%d", sonic_shell_settings()->crt);
     setenv("GENESIS_USER_DIR", docs.UTF8String, 1);
     setenv("GENESIS_NO_LAUNCHER", "1", 1);
     sonic_shell_log("[engine] starting runner, ROM=%s", rom_path().UTF8String);

@@ -22,6 +22,7 @@ typedef struct {
   int swipe;        /* swipe between buttons, default on */
   int haptics;      /* button haptics */
   int pad;          /* PAD_*: Genesis / Mega Drive, color only */
+  int crt;          /* CRT scanlines live + engine crt color model at boot */
   int dx[4], dy[4]; /* layout offsets: dpad, abc, start, top */
 } SonicSettings;
 

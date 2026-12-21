@@ -66,11 +66,13 @@ What exists and is tested today:
   D-pad + CHEAT in the left bar, A/B/C arc + START + SET in the
   right bar, menus split across both bars. Nothing overlays the game;
   layout-editor drags are clamped inside the bars.
-- Genesis 3-button pad, SNES-port shell: charcoal D-pad cross in a
-  circular dish (tilts toward the pressed direction), big black
-  convex A/B/C domes in the rising arc with red swoosh, angled red
-  START pill, CHEAT/SET func pills, full-bleed sidebar shell with
-  seam/screws/grip lines, smooth anti-aliased plastic shading.
+- Genesis 3-button pad, SNES-port shell, approved 3D preview applied:
+  solid-color sidebar shell (no gradient), charcoal D-pad cross in a
+  circular dish (tilts toward the pressed direction, no highlight
+  line splitting it), short real A/B/C buttons with socket + side
+  wall + domed top in the rising arc (no overlap, no underline),
+  light angled START pill with tilted START text + tilted soft
+  shadow, CHEAT/SET pills with broad gloss shine.
 - Press sink/darken animation, swipe-between-buttons (default on,
   toggle in settings), button haptics, nearest-center hit testing so
   one tap fires once.
@@ -79,10 +81,12 @@ What exists and is tested today:
 - Settings about the same as the SNES ports: **BTN HAPTIC**,
   sidebar **White / Dark / None** (Dark default), **PAD STYLE
   Genesis / Mega Drive** (color only), **OPACITY** slider,
+  **CRT** on/off (scanlines over the game rect toggle live; the
+  engine `GENESIS_SCREEN=crt` present-time color model is set from
+  the same setting at boot, so that part applies next launch),
   **SWIPE BTNS** (default on), **EDIT LAYOUT** drag editor with
-  DONE/RESET and dashed group outlines. Settings persist. No CRT
-  row (the engine presents the game; the overlay cannot filter it)
-  and no hit haptics (no verified hit address) — nothing fake.
+  DONE/RESET and dashed group outlines. Settings persist. No hit
+  haptics (no verified hit address) — nothing fake.
 - ROM import with exact REV00 identity check (size + header + CRC32),
   copy-to-Inbox picker import (`Documents/Inbox`, viewable in Files).
 - `GENESIS.log` in Documents, truncated and rewritten every boot,
@@ -119,7 +123,7 @@ first. No RAM-poke cheats are claimed.
 | Cheat | Sequence |
 |---|---|
 | LEVEL SELECT | Up, Down, Left, Right, hold A + Start |
-| DEBUG MODE | C, C, Up, Down, Left, Right, hold A + Start, keep A held until Sonic appears |
+| DEBUG MODE | Up, C, Down, C, Left, C, Right, C, hold A + Start, keep A held until Sonic appears |
 
 ## Building
 

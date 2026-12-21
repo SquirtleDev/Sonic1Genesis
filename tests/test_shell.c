@@ -39,15 +39,15 @@ int main(int argc, char **argv) {
   /* D-pad + face + swipe */
   sonic_shell_touch(0, 140, H - 104, W, H);
   CHECK(sonic_shell_pad() & PAD_RIGHT, "dpad right");
-  sonic_shell_touch(1, 713, H - 86, W, H);
+  sonic_shell_touch(1, 709, H - 93, W, H);
   CHECK(sonic_shell_pad() & PAD_A, "swipe to A (arc low-left)");
   sonic_shell_touch(2, 0, 0, W, H);
   CHECK(sonic_shell_pad() == 0, "release clears pad");
-  /* A/B/C Genesis arc, no overlap: r=25, centers A(713,H-86) B(763,H-112)
-   * C(813,H-138), center distance ~56 > diameter 50, all in right bar */
-  sonic_shell_touch(0, 813, H - 138, W, H);
+  /* A/B/C Genesis arc, no overlap: r=25, centers A(709,H-93) B(763,H-118)
+   * C(817,H-143), center distance ~59 > diameter 50, all in right bar */
+  sonic_shell_touch(0, 817, H - 143, W, H);
   CHECK(sonic_shell_pad() & PAD_C, "C arc high-right in right bar");
-  sonic_shell_touch(1, 763, H - 112, W, H);
+  sonic_shell_touch(1, 763, H - 118, W, H);
   CHECK(sonic_shell_pad() & PAD_B, "swipe to B in right bar");
   sonic_shell_touch(1, 763, 128, W, H);
   CHECK(sonic_shell_pad() & PAD_START, "START in right bar");
@@ -83,10 +83,10 @@ int main(int argc, char **argv) {
   /* multitouch: D-pad held by finger 1, A by finger 2, release A
    * keeps D-pad (run + jump) */
   sonic_shell_touch_id(0, 140, H - 104, W, H, 11);
-  sonic_shell_touch_id(0, 713, H - 86, W, H, 22);
+  sonic_shell_touch_id(0, 709, H - 93, W, H, 22);
   CHECK((sonic_shell_pad() & PAD_RIGHT) && (sonic_shell_pad() & PAD_A),
         "multitouch dpad+A together");
-  sonic_shell_touch_id(2, 713, H - 86, W, H, 22);
+  sonic_shell_touch_id(2, 709, H - 93, W, H, 22);
   CHECK((sonic_shell_pad() & PAD_RIGHT) && !(sonic_shell_pad() & PAD_A),
         "release A keeps dpad");
   sonic_shell_touch_id(2, 140, H - 104, W, H, 11);
@@ -101,6 +101,32 @@ int main(int argc, char **argv) {
     sonic_shell_touch_id(0, x, y, 1688, 780, 44);
     CHECK(sonic_shell_pad() & PAD_A, "device-scale A via unmap");
     sonic_shell_touch_id(2, x, y, 1688, 780, 44); }
+  /* solid shell + press animation + CRT + debug macro sequence */
+  sonic_shell_render(fb, W, H, game);
+  CHECK(fb[2] == fb[2 + W * (H - 3)] && fb[W - 3] == fb[2],
+        "solid sidebar background both bars");
+  uint32_t a_unpressed = fb[709 + W * (H - 110)];
+  sonic_shell_touch_id(0, 709, H - 93, W, H, 55);
+  sonic_shell_render(fb, W, H, game);
+  CHECK(fb[709 + W * (H - 110)] != a_unpressed, "A press animation changes pixels");
+  sonic_shell_touch_id(2, 709, H - 93, W, H, 55);
+  sonic_shell_touch(0, W - 81, 30, W, H); sonic_shell_touch(2, W - 81, 30, W, H);
+  sonic_shell_touch(0, 81, 275, W, H); /* CRT row left bar */
+  CHECK(sonic_shell_settings()->crt == 1, "CRT setting toggles on");
+  sonic_shell_render(fb, W, H, game);
+  CHECK(fb[W/2 + W*(H/2)] != 0xFF2040C0u, "CRT scanlines filter game rect");
+  sonic_shell_touch(0, 81, 275, W, H);
+  CHECK(sonic_shell_settings()->crt == 0, "CRT setting toggles off");
+  sonic_shell_touch(0, 81, 30, W, H); /* BACK */
+  sonic_shell_touch(0, 81, 30, W, H); sonic_shell_touch(2, 81, 30, W, H);
+  sonic_shell_touch(0, W - 81, 101, W, H); /* DEBUG MODE row right bar */
+  { uint16_t seq[16]; int n = 0; uint16_t prev = 0;
+    for (int i = 0; i < 400; i++) { uint16_t m = sonic_shell_macro_pad();
+      if (m && m != prev && n < 16) seq[n++] = m; prev = m; }
+    CHECK(n >= 9 && seq[0]==PAD_UP && seq[1]==PAD_C && seq[2]==PAD_DOWN &&
+          seq[3]==PAD_C && seq[4]==PAD_LEFT && seq[5]==PAD_C &&
+          seq[6]==PAD_RIGHT && seq[7]==PAD_C &&
+          seq[8]==(PAD_A|PAD_START), "debug macro Up C Down C Left C Right C A+Start"); }
   /* screenshot PPM */
   sonic_shell_render(fb, W, H, game);
   char path[512]; snprintf(path, sizeof path, "%s/controls.ppm", docs);

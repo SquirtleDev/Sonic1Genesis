@@ -6,7 +6,7 @@
 #include <math.h>
 #include "sonic_font.h"
 
-static SonicSettings g_set = { STYLE_DARK, 100, 1, 1, PAD_GENESIS, {0,0,0,0}, {0,0,0,0} };
+static SonicSettings g_set = { STYLE_DARK, 100, 1, 1, PAD_GENESIS, 0, {0,0,0,0}, {0,0,0,0} };
 static int g_mode = SHELL_NOROM;
 static int g_rom = 0;
 static uint16_t g_pad = 0;
@@ -45,6 +45,7 @@ void sonic_shell_init(const char *documents_dir) {
         else if (!strcmp(k,"swipe")) g_set.swipe = v;
         else if (!strcmp(k,"haptics")) g_set.haptics = v;
         else if (!strcmp(k,"pad")) g_set.pad = v ? PAD_MEGADRIVE : PAD_GENESIS;
+        else if (!strcmp(k,"crt")) g_set.crt = !!v;
         else if (k[0]=='d' && k[2]>='0' && k[2]<'4') {
           if (k[1]=='x') g_set.dx[k[2]-'0'] = v; else g_set.dy[k[2]-'0'] = v; }
       } }
@@ -55,8 +56,8 @@ void sonic_shell_init(const char *documents_dir) {
 static void save_settings(void) {
   char path[1200]; snprintf(path, sizeof path, "%s/sonic_settings.ini", g_docs);
   FILE *f = fopen(path, "w"); if (!f) return;
-  fprintf(f, "style=%d\nopacity=%d\nswipe=%d\nhaptics=%d\npad=%d\n",
-          g_set.style, g_set.opacity, g_set.swipe, g_set.haptics, g_set.pad);
+  fprintf(f, "style=%d\nopacity=%d\nswipe=%d\nhaptics=%d\npad=%d\ncrt=%d\n",
+          g_set.style, g_set.opacity, g_set.swipe, g_set.haptics, g_set.pad, g_set.crt);
   for (int i = 0; i < 4; i++) fprintf(f, "dx%d=%d\ndy%d=%d\n", i, g_set.dx[i], i, g_set.dy[i]);
   fclose(f);
 }
@@ -229,6 +230,30 @@ static void draw_text_fit(int cx, int cy, const char *s, int scale_pct,
   draw_text_c(cx, cy, s, scale_pct, rgb, alpha);
 }
 
+/* Rotated label (START text tilted with its pill, approved preview). */
+static void draw_text_rot(int cx, int cy, const char *s, int scale_pct,
+                          double ang, uint32_t rgb, int alpha) {
+  int tw = text_w(s, scale_pct), th = SONIC_FONT_CAP * scale_pct / 100;
+  double ca = cos(ang), sa = sin(ang);
+  int cur = -tw / 2;
+  for (; *s; s++) { const SonicGlyph *gl = glyph(*s);
+    int gw = gl->w * scale_pct / 100, gh = gl->h * scale_pct / 100;
+    for (int j = 0; j < gh; j++) for (int i = 0; i < gw; i++) {
+      int sx = i * 100 / scale_pct, sy = j * 100 / scale_pct;
+      if (sx >= gl->w || sy >= gl->h) continue;
+      int idx = gl->off + (sy * gl->w + sx) / 2;
+      int a = ((sx + sy * gl->w) & 1) ? (kSonicFontData[idx] & 15) : (kSonicFontData[idx] >> 4);
+      if (!a) continue;
+      double lx = cur + i + gl->bx * scale_pct / 100;
+      double ly = j + (SONIC_FONT_CAP - gl->by) * scale_pct / 100 - th / 2;
+      /* 2x2 splat keeps rotated glyphs solid */
+      for (int oy = 0; oy < 2; oy++) for (int ox = 0; ox < 2; ox++)
+        blend_px(cx + (int)lround(lx * ca - ly * sa) + ox,
+                 cy + (int)lround(lx * sa + ly * ca) + oy, rgb, alpha * a / 15);
+    }
+    cur += gl->adv / 4 * scale_pct / 100; }
+}
+
 /* ---------- layout ---------- */
 typedef struct { int x, y, r, w, h; const char *label; int action; uint16_t pad; } Btn;
 /* actions: 0 pad, 1 CHEAT, 2 SET. kind by w>0: pill rect, else circle.
@@ -252,9 +277,9 @@ static int layout(Btn *b, int w, int h) {
    * with a real gap between domes -- never overlapping. Sized from
    * the bar: diameter 50, center step 50 across / 26 up (center
    * distance ~56, ~6 gap) on a 162-wide bar, scaled down if narrower. */
-  int r = (sb - 12 * u) / 6; if (r > 26 * u) r = 26 * u; if (r < 14 * u) r = 14 * u;
-  int spread = 2 * r, rise = r * 26 / 25;
-  int bx = rc + g_set.dx[1], by = h - 112 * u + g_set.dy[1];
+  int r = (sb - 8 * u) / 6; if (r > 30 * u) r = 30 * u; if (r < 14 * u) r = 14 * u;
+  int spread = 2 * r + 4 * u, rise = r;
+  int bx = rc + g_set.dx[1], by = h - 118 * u + g_set.dy[1];
   b[n++] = (Btn){ clampi(bx - spread, w - sb + r + 4 * u, w - r - 4 * u),
                   by + rise, r, 0, 0, "A", 0, PAD_A };
   b[n++] = (Btn){ clampi(bx, w - sb + r + 4 * u, w - r - 4 * u),
@@ -263,7 +288,7 @@ static int layout(Btn *b, int w, int h) {
                   by - rise, r, 0, 0, "C", 0, PAD_C };
   /* START angled pill in right bar (offset 2) */
   b[n++] = (Btn){ clampi(rc + g_set.dx[2], w - sb + 48 * u, w - 48 * u),
-                  128 * u + g_set.dy[2], 0, 88 * u, 34 * u, "START", 0, PAD_START };
+                  132 * u + g_set.dy[2], 0, 112 * u, 34 * u, "START", 0, PAD_START };
   return n;
 }
 static void dpad_center(int w, int h, int *cx, int *cy, int *r) {
@@ -277,10 +302,9 @@ static void dpad_center(int w, int h, int *cx, int *cy, int *r) {
 }
 /* ---------- palette (SNES shell, Genesis pad colors) ---------- */
 static int darkish(void) { return g_set.style != STYLE_WHITE; }
-static uint32_t shell_top(void) {
-  return g_set.style == STYLE_NONE ? 0x000000 : darkish() ? 0x222228 : 0xDCDCE0; }
-static uint32_t shell_bot(void) {
-  return g_set.style == STYLE_NONE ? 0x000000 : darkish() ? 0x0E0E12 : 0xA9A9B0; }
+static uint32_t shell_solid(void) {
+  /* Approved preview: one solid color, no gradient/texture. */
+  return g_set.style == STYLE_NONE ? 0x000000 : darkish() ? 0x1F1F21 : 0xD8D8DC; }
 static uint32_t ink_rgb(void) { return darkish() ? 0xFFFFFF : 0x3C3C44; }
 static uint32_t accent_top(void) { return 0xD8232A; }  /* Genesis red */
 static uint32_t accent_bot(void) { return 0x8F0F16; }
@@ -292,83 +316,96 @@ static uint32_t letter_rgb(void) {
  * bars, floating controls only. Bars only: game rect never written. */
 static void draw_shells(int w, int h) {
   if (g_set.style == STYLE_NONE) return;
-  int u = h / 390; if (u < 1) u = 1;
   int sb = sidebar_w(w, h);
-  for (int side = 0; side < 2; side++) {
-    int x0 = side ? w - sb : 0;
-    for (int j = 0; j < h; j++) {
-      uint32_t c = mixc(shell_top(), shell_bot(), h > 1 ? j * 255 / (h - 1) : 0);
-      for (int i = x0; i < x0 + sb; i++) blend_px(i, j, c, 255);
-    }
-    int seam = side ? x0 + 1 : x0 + sb - 2;
-    fill_rect(seam, 0, 2, h, darkish() ? 0x0A0A0E : 0x7C7C84, 160);
-    int scx = side ? w - 16 * u : 16 * u, scy = h - 16 * u;
-    fill_circle_grad(scx, scy, 7 * u, darkish() ? 0x3D3D46 : 0xC2C2C8,
-                     darkish() ? 0x26262D : 0x8F8F97, 255);
-    fill_rect(scx - 4 * u, scy - 1, 8 * u, 2, darkish() ? 0x141419 : 0x66666E, 230);
-    fill_rect(scx - 1, scy - 4 * u, 2, 8 * u, darkish() ? 0x141419 : 0x66666E, 230);
-  }
-  /* grip lines lower left bar, clear of the D-pad dish */
-  if (g_mode == SHELL_CONTROLS || g_mode == SHELL_EDIT)
-    for (int i = 0; i < 3; i++)
-      stroke_segment(24 * u, h - 212 * u + i * 10 * u, sb - 24 * u,
-                     h - 212 * u + i * 10 * u, 3 * u,
-                     darkish() ? 0x1C1C22 : 0x9A9AA1, 200);
+  fill_rect(0, 0, sb, h, shell_solid(), 255);
+  fill_rect(w - sb, 0, sb, h, shell_solid(), 255);
 }
 static void func_pill(const Btn *b, const char *label, int pressed, int alpha) {
   int u = g_h / 390; if (u < 1) u = 1;
   double y = b->y - b->h / 2.0 + (pressed ? 3 * u : 0);
   fill_rrect(b->x - b->w / 2.0, y, b->w, b->h, b->h / 2.0,
-             pressed ? accent_top() : 0x2A2A31,
-             pressed ? accent_bot() : 0x141419, pressed, !pressed, alpha);
+             pressed ? accent_top() : 0x34343A,
+             pressed ? accent_bot() : 0x101013, pressed, !pressed, alpha);
+  /* Broad soft gloss shine across the top (not a highlight line). */
+  int x0 = (int)(b->x - b->w / 2), x1 = (int)(b->x + b->w / 2);
+  int y0 = (int)y, y1 = (int)(y + b->h);
+  for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) {
+    double d = sdf_rrect(i + 0.5, j + 0.5, b->x - b->w / 2.0, y, b->w, b->h, b->h / 2.0);
+    if (d > -2) continue;
+    double t = clamp01(1 - (j + 0.5 - y) / (b->h * 0.62));
+    double side = clamp01(1 - fabs(i + 0.5 - b->x) / (b->w * 0.62));
+    blend_px(i, j, 0xFFFFFF, (int)(t * t * side * (pressed ? 26 : 58) * alpha / 255));
+  }
   draw_text_fit(b->x, (int)(y + b->h / 2), label, 52 * u, b->w - 24 * u,
                 0xFFFFFF, alpha);
 }
-/* Big black convex Genesis dome, highlight upper-left, sink on press */
+/* Short real Genesis button: socket recess, thin cylindrical side
+ * wall, beveled domed top face (approved preview, not a tall pillar
+ * and not a flat circle). Press sinks it into the socket, darkens,
+ * and the soft shadow closes. */
 static void abc_button(const Btn *b, int pressed, int alpha) {
   int u = g_h / 390; if (u < 1) u = 1;
-  double cy = b->y + (pressed ? 4 * u : 0);
-  fill_circle_grad(b->x, b->y + 5 * u, b->r, 0x000000, 0x000000, alpha * 55 / 100);
-  fill_circle_grad(b->x, cy, b->r, 0x1E1E24, 0x0C0C0F, alpha);
-  int x0 = (int)(b->x - b->r - 2), x1 = (int)(b->x + b->r + 2);
-  int y0 = (int)(cy - b->r - 2), y1 = (int)(cy + b->r + 2);
+  double sink = pressed ? 4 * u : 0;
+  double cy = b->y + sink;
+  /* soft shadow + socket */
+  fill_circle_grad(b->x, b->y + (pressed ? 2 * u : 6 * u), b->r + 2 * u,
+                   0x000000, 0x000000, alpha * (pressed ? 30 : 52) / 100);
+  fill_circle_grad(b->x, b->y + 2 * u, b->r + 3 * u, 0x0A0A0C, 0x17171B, alpha);
+  int x0 = (int)(b->x - b->r - 3), x1 = (int)(b->x + b->r + 3);
+  int y0 = (int)(cy - b->r - 3), y1 = (int)(cy + b->r + 8 * u);
   for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) {
     double dx = i + 0.5 - b->x, dy = j + 0.5 - cy;
     double rr = sqrt(dx * dx + dy * dy);
-    double a = clamp01(0.5 - (rr - (b->r - 3 * u)) / 2); if (a <= 0) continue;
-    uint32_t c = mixc(0x2C2C33, 0x0E0E11,
+    /* side wall: same circle shifted down a few px, behind top face */
+    double wy = j + 0.5 - (cy + 5 * u);
+    double wr = sqrt(dx * dx + wy * wy);
+    double wa = clamp01(0.5 - (wr - b->r) / 2);
+    if (wa > 0 && dy > 0)
+      blend_px(i, j, pressed ? 0x08080A : 0x131318, (int)(wa * alpha));
+    double a = clamp01(0.5 - (rr - b->r) / 2); if (a <= 0) continue;
+    uint32_t c = mixc(0x2B2B31, 0x0D0D10,
                       (int)(clamp01((dy / b->r + 1) / 2) * 255));
-    double hx = dx + b->r * 0.35, hy = dy + b->r * 0.4;
+    /* dome shading + soft specular, no hard ring/line */
+    double hx = dx + b->r * 0.38, hy = dy + b->r * 0.42;
     double hd = sqrt(hx * hx + hy * hy);
-    c = mixc(c, 0xFFFFFF, (int)(clamp01(1 - hd / (b->r * 0.75)) * 42));
-    if (dy > b->r * 0.55)
-      c = mixc(c, 0x000000, (int)(clamp01((dy - b->r * 0.55) / (b->r * 0.45)) * 80));
-    if (pressed) c = mixc(c, 0x000000, 80);
+    c = mixc(c, 0xFFFFFF, (int)(clamp01(1 - hd / (b->r * 0.8)) * 52));
+    if (dy > b->r * 0.5)
+      c = mixc(c, 0x000000, (int)(clamp01((dy - b->r * 0.5) / (b->r * 0.5)) * 70));
+    if (pressed) c = mixc(c, 0x000000, 85);
     blend_px(i, j, c, (int)(a * alpha));
   }
-  draw_text_c(b->x, (int)cy, b->label, 64 * u, letter_rgb(), alpha);
+  draw_text_c(b->x, (int)cy, b->label, 62 * u, letter_rgb(), alpha);
 }
-/* Small angled START pill, label above on the shell like the pad */
+/* Angled START pill: label above, tilted at the pill angle; soft
+ * shadow is the same tilted capsule, blurred by falloff. Press
+ * sinks + darkens + shadow closes. */
 static void start_pill(const Btn *b, int pressed, int alpha) {
   int u = g_h / 390; if (u < 1) u = 1;
-  draw_text_c(b->x, b->y - 30 * u, "START", 40 * u,
-              g_set.pad == PAD_MEGADRIVE ? 0xFF4A42 : ink_rgb(), alpha);
+  const double ang = -0.315; /* ~-18 degrees, matches capsule below */
+  draw_text_rot(b->x, b->y - 34 * u, "START", 44 * u, ang,
+                g_set.pad == PAD_MEGADRIVE ? 0xFF4A42 : ink_rgb(), alpha);
   double cx = b->x, cy = b->y + (pressed ? 3 * u : 0);
-  double hw = b->w / 2.0 - 12 * u, rad = 11 * u;
-  int x0 = (int)(cx - b->w / 2 - 4), x1 = (int)(cx + b->w / 2 + 4);
-  int y0 = (int)(cy - 24 * u), y1 = (int)(cy + 24 * u);
+  double hw = b->w / 2.0 - 13 * u, rad = 13 * u;
+  int x0 = (int)(cx - b->w / 2 - 8), x1 = (int)(cx + b->w / 2 + 8);
+  int y0 = (int)(cy - 30 * u), y1 = (int)(cy + 32 * u);
   for (int pass = 0; pass < 2; pass++)
     for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) {
-      double dx = i + 0.5 - cx, dy = j + 0.5 - cy - (pass ? 0 : 4 * u);
-      double uu = dx * 0.951 - dy * 0.309, vv = dx * 0.309 + dy * 0.951;
+      double dx = i + 0.5 - cx, dy = j + 0.5 - cy - (pass ? 0 : (pressed ? 2 * u : 6 * u));
+      double uu = dx * cos(-ang) - dy * sin(-ang);
+      double vv = dx * sin(-ang) + dy * cos(-ang);
       double ex = uu > hw ? uu - hw : uu < -hw ? uu + hw : 0;
       double dist = sqrt(ex * ex + vv * vv) - rad;
+      if (!pass) { /* tilted soft shadow */
+        blend_px(i, j, 0x000000,
+                 (int)(clamp01(0.5 - dist / (7 * u)) * alpha * (pressed ? 0.22 : 0.42)));
+        continue;
+      }
       double a = clamp01(0.5 - dist / 2); if (a <= 0) continue;
-      if (!pass) { blend_px(i, j, 0x000000, (int)(a * alpha * 0.45)); continue; }
-      uint32_t c = mixc(0xEDEDE8, 0xA9A9A4,
+      uint32_t c = mixc(0xF2F2EE, 0xA8A8A2,
                         (int)(clamp01((vv / rad + 1) / 2) * 255));
-      if (vv < -rad * 0.45) c = mixc(c, 0xFFFFFF, 40);
-      if (pressed) c = mixc(c, 0x000000, 80);
+      if (vv < -rad * 0.4) c = mixc(c, 0xFFFFFF, 36);
+      if (vv > rad * 0.55) c = mixc(c, 0x000000, 46); /* side wall shade */
+      if (pressed) c = mixc(c, 0x000000, 85);
       blend_px(i, j, c, (int)(a * alpha));
     }
 }
@@ -415,11 +452,8 @@ static void draw_dpad(int w, int h, int alpha) {
         c = mixc(c, 0x000000, (int)(clamp01(along) * 95));
         c = mixc(c, 0xFFFFFF, (int)(clamp01(-along) * 55));
       }
-      if (dist > -3 * u) {
-        double band = clamp01(1 + dist / (3 * u));
-        double topness = clamp01(1 - (py - (ky - ext)) / (18 * u));
-        c = mixc(c, 0xFFFFFF, (int)(band * topness * 32));
-      }
+      /* No edge highlight line: approved D-pad has no vertical
+       * highlight splitting the cross; smooth gradient + tilt only. */
       blend_px(i, j, c, (int)(a * alpha));
     }
   }
@@ -477,8 +511,8 @@ static void draw_controls(int w, int h) {
  * no hit haptics (no verified hit address) -- nothing fake. */
 static const char *kCheats[] = { "LEVEL SELECT", "DEBUG MODE" };
 #define NCHEATS 2
-#define NSETTINGS 6
-enum { SET_HAPTIC, SET_SIDEBAR, SET_PAD, SET_OPACITY, SET_SWIPE, SET_EDIT };
+#define NSETTINGS 7
+enum { SET_HAPTIC, SET_SIDEBAR, SET_PAD, SET_CRT, SET_OPACITY, SET_SWIPE, SET_EDIT };
 static int menu_row_rect(int idx, int count, int w, int h,
                          int *x, int *y, int *rw, int *rh) {
   int u = h / 390; if (u < 1) u = 1;
@@ -518,6 +552,8 @@ static void draw_menu(int w, int h, int mode) {
                g_set.style == STYLE_WHITE ? "WHITE" : g_set.style == STYLE_DARK ? "DARK" : "NONE");
     } else if (i == SET_PAD) {
       snprintf(label, sizeof label, "PAD:%s", g_set.pad == PAD_MEGADRIVE ? "MEGA" : "GENESIS");
+    } else if (i == SET_CRT) {
+      on = g_set.crt; snprintf(label, sizeof label, "CRT %s", on ? "ON" : "OFF");
     } else if (i == SET_OPACITY) {
       snprintf(label, sizeof label, "OPACITY %d", g_set.opacity);
     } else if (i == SET_SWIPE) {
@@ -575,6 +611,25 @@ static void draw_edit_bar(int w, int h) {
                 b[5].w + 8 * u, 68 * u, u);
   draw_text_c(sb / 2, 78 * u, "DRAG", 40 * u, ink_rgb(), alpha * 3 / 4);
 }
+/* CRT filter: scanlines over the game rect only (live), plus the
+ * engine GENESIS_SCREEN=crt color model set at boot from this
+ * setting (ios/sonic_overlay.m). Bars/controls never filtered. */
+static void draw_crt(int w, int h) {
+  if (!g_set.crt) return;
+  int gw = h * 4 / 3, gx = (w - gw) / 2;
+  int period = h / 224; if (period < 2) period = 2;
+  for (int j = 0; j < h; j++) {
+    int ph = j % (period * 2);
+    int a = ph >= period ? 92 : 26;
+    for (int i = gx; i < gx + gw; i++) blend_px(i, j, 0x000000, a);
+  }
+  /* slight vignette at game edges */
+  for (int i = 0; i < gw; i++) {
+    int edge = i < gw / 2 ? i : gw - 1 - i;
+    int a = edge < 40 ? (40 - edge) * 2 : 0;
+    if (a) for (int j = 0; j < h; j++) blend_px(gx + i, j, 0x000000, a);
+  }
+}
 void sonic_shell_render(uint32_t *fb, int fb_w, int fb_h, const uint32_t *game) {
   g_fb = fb; g_w = fb_w; g_h = fb_h;
   for (int i = 0; i < fb_w * fb_h; i++) fb[i] = 0xFF000000u;
@@ -593,6 +648,7 @@ void sonic_shell_render(uint32_t *fb, int fb_w, int fb_h, const uint32_t *game) 
     draw_shells(fb_w, fb_h);
     return;
   }
+  draw_crt(fb_w, fb_h);
   if (g_mode == SHELL_CHEATS || g_mode == SHELL_SETTINGS) draw_menu(fb_w, fb_h, g_mode);
   else if (g_mode == SHELL_EDIT) draw_edit_bar(fb_w, fb_h);
   else draw_controls(fb_w, fb_h);
@@ -600,6 +656,7 @@ void sonic_shell_render(uint32_t *fb, int fb_w, int fb_h, const uint32_t *game) 
 void sonic_shell_render_overlay(uint32_t *fb, int fb_w, int fb_h) {
   g_fb = fb; g_w = fb_w; g_h = fb_h;
   for (int i = 0; i < fb_w * fb_h; i++) fb[i] = 0;
+  if (g_mode != SHELL_NOROM) draw_crt(fb_w, fb_h);
   if (g_mode == SHELL_CHEATS || g_mode == SHELL_SETTINGS) draw_menu(fb_w, fb_h, g_mode);
   else if (g_mode == SHELL_EDIT) draw_edit_bar(fb_w, fb_h);
   else if (g_mode != SHELL_NOROM) draw_controls(fb_w, fb_h);
@@ -617,11 +674,11 @@ static void queue_macro(const uint16_t *seq, int n) {
 static void cheat_press(int idx) {
   /* Built-in title-screen codes, cross-checked two sources.
    * LEVEL SELECT: Up Down Left Right, hold A + Start.
-   * DEBUG MODE: C C Up Down Left Right, hold A + Start, keep A held.
+   * DEBUG MODE: Up C Down C Left C Right C, hold A + Start, keep A held.
    * User must be on title screen; macro inputs like by hand. */
   static const uint16_t level[] = { PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_A|PAD_START };
-  static const uint16_t debug[] = { PAD_C, PAD_C, PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_A|PAD_START, PAD_A };
-  if (idx == 0) queue_macro(level, 5); else queue_macro(debug, 8);
+  static const uint16_t debug[] = { PAD_UP, PAD_C, PAD_DOWN, PAD_C, PAD_LEFT, PAD_C, PAD_RIGHT, PAD_C, PAD_A|PAD_START, PAD_A, PAD_A };
+  if (idx == 0) queue_macro(level, 5); else queue_macro(debug, 11);
   g_mode = SHELL_CONTROLS;
 }
 static void setting_press(int idx) {
@@ -629,11 +686,12 @@ static void setting_press(int idx) {
   else if (idx == SET_SIDEBAR) g_set.style = (g_set.style + 1) % 3;
   else if (idx == SET_PAD) g_set.pad = g_set.pad == PAD_GENESIS ? PAD_MEGADRIVE : PAD_GENESIS;
   else if (idx == SET_SWIPE) g_set.swipe = !g_set.swipe;
+  else if (idx == SET_CRT) g_set.crt = !g_set.crt;
   else if (idx == SET_EDIT) { g_mode = SHELL_EDIT; return; }
   else return; /* opacity is slider-drag */
   save_settings();
-  sonic_shell_log("[set] style=%d pad=%d opacity=%d swipe=%d haptics=%d",
-                  g_set.style, g_set.pad, g_set.opacity, g_set.swipe, g_set.haptics);
+  sonic_shell_log("[set] style=%d pad=%d opacity=%d swipe=%d haptics=%d crt=%d",
+                  g_set.style, g_set.pad, g_set.opacity, g_set.swipe, g_set.haptics, g_set.crt);
 }
 static int g_slider = 0;
 static void opacity_from_x(int x, int w, int h) {
