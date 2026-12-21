@@ -39,7 +39,21 @@ jobs:
           -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO
           -DSONIC_ENGINE_DIR=$PWD/engine
       - name: Build
-        run: cmake --build build-ios --config Release -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO
+        run: |
+          set -o pipefail
+          cmake --build build-ios --config Release --target Sonic1Genesis -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log
+      - name: Surface build errors
+        if: failure()
+        run: |
+          echo '## First build errors' >> "$GITHUB_STEP_SUMMARY"
+          grep -E 'error:|fatal error' build.log | head -50 >> "$GITHUB_STEP_SUMMARY" || true
+          grep -E 'error:|fatal error' build.log | head -50 || true
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
       - name: Package unsigned IPA
         run: |
           APP=$(find build-ios -path '*Release-iphoneos*' -name '*.app' -type d | head -1)
