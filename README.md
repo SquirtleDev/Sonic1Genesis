@@ -38,8 +38,19 @@ next launch.
 
 ## Status — read this first
 
-**Shell verified on Linux; Genesis engine not wired yet; not
-device-tested.** What exists and is tested today:
+**Engine gameplay verified on Linux (interpreter-only); iOS engine
+link not device-tested yet.** The pinned `segagenesisrecomp` engine +
+Sonic 1 title were built on Linux with
+`GENESIS_EXECUTION_PROFILE=lle` and run headlessly with the supplied
+REV00 ROM: title → Green Hill Zone gameplay, 100% interpreted
+(68K native share 0%, ~24.7M guest instructions), screenshot captured.
+Relinking with this repo's empty `src/sonic_dispatch_stub.c` in place
+of all recompiler-generated code produced the same Green Hill
+gameplay — so CI needs no ROM and no ROM-derived code; the imported
+ROM is interpreted on device, same model as the SNES ports.
+`scripts/fetch-engine.sh` fetches the pinned engine/title at build
+time (PolyForm Noncommercial upstream, never vendored here).
+What exists and is tested today:
 
 - Transparent overlay controls over an exact 4:3, full-height,
   never-stretched game picture (Genesis renders 320×224; sidebars
@@ -61,14 +72,11 @@ device-tested.** What exists and is tested today:
   increments per CI run. Bundle ID `com.sonic1.genesis`.
 - App icon: user-chosen cover option 4 (running key art + title), clean square, embedded in `ios/make_icon.py`.
 
-What does **not** work yet: the Genesis engine itself (68000/VDP/Z80/
-YM2612 execution) is not integrated, so an imported ROM does not
-produce gameplay frames yet. The intended engine is the
-`segagenesisrecomp` static-recompilation framework plus its Sonic 1
-runner (which targets exactly this REV00 ROM); wiring it in is the
-next step and is tracked honestly here rather than claimed done.
-Linux test results below cover the shell only — a solid test frame,
-not gameplay.
+What does **not** work yet: the engine is not yet linked into the
+iOS app bundle (SDL2 iOS build + launcher/OpenGL exclusion + overlay
+input/present hooks are the remaining wiring), so the current IPA is
+still the shell. Linux gameplay above is real engine output, not a
+mock; iOS gameplay is not claimed until a device test passes.
 
 ## Controls
 
@@ -108,6 +116,9 @@ cmake -S . -B build && cmake --build build
 
 ```
 src/sonic_shell.*   overlay controls, menus, ROM check, GENESIS.log
+src/sonic_dispatch_stub.c  empty dispatch for interpreter-only CI
+src/sonic_layout_stub.c    RAM layout from upstream game.toml
+scripts/fetch-engine.sh    pinned engine/title fetch (no ROM)
 src/sonic_font.h    Noto Sans Display ExtraBold glyph atlas (font 4)
 ios/main.m          UIKit app: framebuffer, touch, document import
 ios/make_icon.py    cover-4 icon generator (embedded base64)
