@@ -32,9 +32,13 @@ Exactly one revision is accepted, verified by content on import:
 
 A wrong revision is rejected on screen with the expected CRC instead
 of booting to a black screen. With no ROM imported the app shows an
-explicit **NO ROM** screen; tap it to open the document picker. A ROM
-dropped into the app's Documents folder via Files is picked up on the
-next launch.
+explicit **NO ROM** screen; tap it to open the document picker. The
+picker copies the selected file into the app's **Inbox** folder
+(`Documents/Inbox`, viewable in Files > On My iPhone > Sonic 1 >
+Inbox) and imports from there — it never opens the picked file in
+place, which fixes the picker not responding when hitting Open. A ROM
+dropped into Documents or Documents/Inbox via Files is picked up on
+the next launch.
 
 ## Status — read this first
 
@@ -79,7 +83,8 @@ What exists and is tested today:
   DONE/RESET and dashed group outlines. Settings persist. No CRT
   row (the engine presents the game; the overlay cannot filter it)
   and no hit haptics (no verified hit address) — nothing fake.
-- ROM import with exact REV00 identity check (size + header + CRC32).
+- ROM import with exact REV00 identity check (size + header + CRC32),
+  copy-to-Inbox picker import (`Documents/Inbox`, viewable in Files).
 - `GENESIS.log` in Documents, truncated and rewritten every boot,
   flushed stage lines so the last line shows where it died.
 - App version **1.0** (the actual game revision, REV00); build number

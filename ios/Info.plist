@@ -15,5 +15,6 @@
 <string>UIInterfaceOrientationLandscapeLeft</string>
 <string>UIInterfaceOrientationLandscapeRight</string></array>
 <key>UIFileSharingEnabled</key><true/>
-<key>LSSupportsOpeningDocumentsInPlace</key><true/>
+<!-- Copy-to-Inbox import: never open picked files in place. -->
+<key>LSSupportsOpeningDocumentsInPlace</key><false/>
 </dict></plist>

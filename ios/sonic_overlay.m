@@ -4,8 +4,13 @@
  *   1. Shell init (GENESIS.log fresh in Documents).
  *   2. ROM already in Documents and valid REV00 -> straight to engine.
  *   3. No/invalid ROM -> SDL no-ROM screen (real shell render), tap
- *      opens the document picker, picked file is validated by content
- *      (size+header+CRC32) and copied to Documents/sonic1.md.
+ *      opens the document picker in copy mode (asCopy:YES, never
+ *      open-in-place -- fixes picker not responding on Open), the
+ *      selected file is copied to Documents/Inbox/<original name>
+ *      (viewable in Files > On My iPhone > Sonic 1 > Inbox),
+ *      validated from that Inbox copy (size+header+CRC32), then
+ *      imported to Documents/sonic1.md. A valid ROM already sitting
+ *      in Inbox is imported on boot too.
  *   4. Engine runner main (renamed genesis_runner_main by
  *      scripts/patch-engine-ios.py) with the ROM as positional arg,
  *      GENESIS_USER_DIR=Documents so saves/settings land in Documents,
@@ -29,6 +34,68 @@ static NSString *docs_dir(void) {
 static NSString *rom_path(void) {
   return [docs_dir() stringByAppendingPathComponent:@"sonic1.md"];
 }
+static NSString *inbox_dir(void) {
+  NSString *inbox = [docs_dir() stringByAppendingPathComponent:@"Inbox"];
+  [NSFileManager.defaultManager createDirectoryAtPath:inbox
+                          withIntermediateDirectories:YES
+                                           attributes:nil
+                                                error:nil];
+  return inbox;
+}
+/* Copy a picked file into Documents/Inbox under its original name
+ * (unique-ified on collision, never overwriting). Returns the Inbox
+ * path, or nil. This is the copy-to-Inbox import: the picker is
+ * presented with asCopy:YES and we never read the original in place. */
+static NSString *copy_to_inbox(NSURL *url) {
+  NSString *name = url.lastPathComponent;
+  if (!name.length) name = @"imported-rom.md";
+  NSString *dest = [inbox_dir() stringByAppendingPathComponent:name];
+  NSFileManager *fm = NSFileManager.defaultManager;
+  if ([fm fileExistsAtPath:dest]) {
+    NSString *base = [name stringByDeletingPathExtension];
+    NSString *ext = name.pathExtension;
+    for (int i = 1;; i++) {
+      NSString *cand = ext.length
+          ? [NSString stringWithFormat:@"%@ (%d).%@", base, i, ext]
+          : [NSString stringWithFormat:@"%@ (%d)", base, i];
+      dest = [inbox_dir() stringByAppendingPathComponent:cand];
+      if (![fm fileExistsAtPath:dest]) break;
+    }
+  }
+  BOOL scoped = [url startAccessingSecurityScopedResource];
+  NSError *err = nil;
+  BOOL ok = [fm copyItemAtURL:url
+                        toURL:[NSURL fileURLWithPath:dest]
+                        error:&err];
+  if (scoped) [url stopAccessingSecurityScopedResource];
+  sonic_shell_log("[rom] inbox copy %s -> %s ok=%d %s",
+                  url.path.UTF8String, dest.UTF8String, (int)ok,
+                  err ? err.localizedDescription.UTF8String : "");
+  return ok ? dest : nil;
+}
+/* Validate the Inbox copy and import it to Documents/sonic1.md. */
+static int import_from_inbox_path(NSString *path) {
+  NSData *d = [NSData dataWithContentsOfFile:path];
+  char msg[128];
+  int rc = d ? sonic_rom_check(d.bytes, d.length, msg, sizeof msg) : -1;
+  sonic_shell_log("[rom] import from inbox %s rc=%d %s",
+                  path.UTF8String, rc, d ? msg : "unreadable");
+  if (rc == 0 && [d writeToFile:rom_path() atomically:YES]) return 1;
+  return 0;
+}
+/* Boot: a valid ROM already in Documents/Inbox imports itself. */
+static int import_from_inbox_scan(void) {
+  NSArray<NSString *> *files = [NSFileManager.defaultManager
+      contentsOfDirectoryAtPath:inbox_dir() error:nil];
+  for (NSString *name in files) {
+    NSString *ext = name.pathExtension.lowercaseString;
+    if (![@[ @"md", @"bin", @"gen" ] containsObject:ext]) continue;
+    if (import_from_inbox_path(
+            [inbox_dir() stringByAppendingPathComponent:name]))
+      return 1;
+  }
+  return 0;
+}
 static int stored_rom_valid(void) {
   NSData *d = [NSData dataWithContentsOfFile:rom_path()];
   if (!d) return 0;
@@ -48,13 +115,11 @@ static int stored_rom_valid(void) {
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
   NSURL *url = urls.firstObject;
   if (url) {
-    BOOL scoped = [url startAccessingSecurityScopedResource];
-    NSData *d = [NSData dataWithContentsOfURL:url];
-    if (scoped) [url stopAccessingSecurityScopedResource];
-    char msg[128];
-    int rc = d ? sonic_rom_check(d.bytes, d.length, msg, sizeof msg) : -1;
-    sonic_shell_log("[rom] import rc=%d %s", rc, d ? msg : "unreadable");
-    if (rc == 0 && [d writeToFile:rom_path() atomically:YES]) self.picked = YES;
+    /* Copy to Documents/Inbox first, import from there. Never read
+     * the picked file in place. */
+    NSString *inbox_copy = copy_to_inbox(url);
+    if (inbox_copy && import_from_inbox_path(inbox_copy))
+      self.picked = YES;
   }
   self.done = YES;
 }
@@ -78,7 +143,7 @@ static void present_picker(SDL_Window *window, SonicPicker *picker) {
   [types addObject:UTTypeData];
   UIDocumentPickerViewController *vc =
       [[UIDocumentPickerViewController alloc]
-          initForOpeningContentTypes:types];
+          initForOpeningContentTypes:types asCopy:YES];
   vc.delegate = picker;
   picker.done = NO;
   picker.picked = NO;
@@ -230,8 +295,9 @@ int SDL_main(int argc, char *argv[]) {
   @autoreleasepool {
     NSString *docs = docs_dir();
     sonic_shell_init(docs.UTF8String);
+    (void)inbox_dir(); /* Documents/Inbox exists + viewable in Files */
     sonic_shell_log("[boot] Sonic1Genesis iOS, docs=%s", docs.UTF8String);
-    if (!stored_rom_valid()) {
+    if (!stored_rom_valid() && !import_from_inbox_scan()) {
       sonic_shell_log("[boot] no valid ROM, showing import screen");
       if (!run_no_rom_screen()) return 0;
     }

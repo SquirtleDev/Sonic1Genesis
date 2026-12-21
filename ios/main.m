@@ -76,7 +76,7 @@ static int g_have_frame = 0;
   }
   [types addObject:UTTypeData];
   UIDocumentPickerViewController *picker =
-    [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types];
+    [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:YES];
   picker.delegate = self;
   UIViewController *root = self.window.rootViewController;
   [root presentViewController:picker animated:YES completion:nil];
@@ -84,9 +84,19 @@ static int g_have_frame = 0;
 - (void)documentPicker:(UIDocumentPickerViewController *)c
     didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
   NSURL *url = urls.firstObject; if (!url) return;
+  /* Copy-to-Inbox import (template for all ports): picker asCopy:YES,
+   * copy selected file to Documents/Inbox, import from there. */
+  NSString *inbox = [[self docs] stringByAppendingPathComponent:@"Inbox"];
+  [NSFileManager.defaultManager createDirectoryAtPath:inbox
+      withIntermediateDirectories:YES attributes:nil error:nil];
+  NSString *inboxCopy = [inbox stringByAppendingPathComponent:
+      url.lastPathComponent.length ? url.lastPathComponent : @"imported-rom.md"];
+  [NSFileManager.defaultManager removeItemAtPath:inboxCopy error:nil];
   BOOL scoped = [url startAccessingSecurityScopedResource];
-  NSData *d = [NSData dataWithContentsOfURL:url];
+  BOOL copied = [NSFileManager.defaultManager copyItemAtURL:url
+      toURL:[NSURL fileURLWithPath:inboxCopy] error:nil];
   if (scoped) [url stopAccessingSecurityScopedResource];
+  NSData *d = copied ? [NSData dataWithContentsOfFile:inboxCopy] : nil;
   char msg[128];
   int rc = sonic_rom_check(d.bytes, d.length, msg, sizeof msg);
   sonic_shell_log("[rom] import %s rc=%d", msg, rc);
