@@ -276,14 +276,14 @@ static void dpad_center(int w, int h, int *cx, int *cy, int *r) {
 /* ---------- palette (SNES shell, Genesis pad colors) ---------- */
 static int darkish(void) { return g_set.style != STYLE_WHITE; }
 static uint32_t shell_top(void) {
-  return g_set.style == STYLE_NONE ? 0x000000 : darkish() ? 0x2B2B32 : 0xDCDCE0; }
+  return g_set.style == STYLE_NONE ? 0x000000 : darkish() ? 0x222228 : 0xDCDCE0; }
 static uint32_t shell_bot(void) {
-  return g_set.style == STYLE_NONE ? 0x000000 : darkish() ? 0x131318 : 0xA9A9B0; }
+  return g_set.style == STYLE_NONE ? 0x000000 : darkish() ? 0x0E0E12 : 0xA9A9B0; }
 static uint32_t ink_rgb(void) { return darkish() ? 0xFFFFFF : 0x3C3C44; }
 static uint32_t accent_top(void) { return 0xD8232A; }  /* Genesis red */
 static uint32_t accent_bot(void) { return 0x8F0F16; }
 static uint32_t letter_rgb(void) {
-  return g_set.pad == PAD_MEGADRIVE ? 0xFF4A42 : 0xFFFFFF; }
+  return g_set.pad == PAD_MEGADRIVE ? 0xFF4A42 : 0xE8231A; }
 
 /* Full-bleed sidebar shell edge to edge, seam flush against gameplay,
  * case screw + grip lines, like the SNES ports. None = pure black
@@ -317,8 +317,8 @@ static void func_pill(const Btn *b, const char *label, int pressed, int alpha) {
   int u = g_h / 390; if (u < 1) u = 1;
   double y = b->y - b->h / 2.0 + (pressed ? 3 * u : 0);
   fill_rrect(b->x - b->w / 2.0, y, b->w, b->h, b->h / 2.0,
-             pressed ? accent_top() : 0x55555F,
-             pressed ? accent_bot() : 0x2B2B32, pressed, !pressed, alpha);
+             pressed ? accent_top() : 0x2A2A31,
+             pressed ? accent_bot() : 0x141419, pressed, !pressed, alpha);
   draw_text_fit(b->x, (int)(y + b->h / 2), label, 52 * u, b->w - 24 * u,
                 0xFFFFFF, alpha);
 }
@@ -327,18 +327,18 @@ static void abc_button(const Btn *b, int pressed, int alpha) {
   int u = g_h / 390; if (u < 1) u = 1;
   double cy = b->y + (pressed ? 4 * u : 0);
   fill_circle_grad(b->x, b->y + 5 * u, b->r, 0x000000, 0x000000, alpha * 55 / 100);
-  fill_circle_grad(b->x, cy, b->r, 0x34343E, 0x1B1B21, alpha);
+  fill_circle_grad(b->x, cy, b->r, 0x1E1E24, 0x0C0C0F, alpha);
   int x0 = (int)(b->x - b->r - 2), x1 = (int)(b->x + b->r + 2);
   int y0 = (int)(cy - b->r - 2), y1 = (int)(cy + b->r + 2);
   for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) {
     double dx = i + 0.5 - b->x, dy = j + 0.5 - cy;
     double rr = sqrt(dx * dx + dy * dy);
     double a = clamp01(0.5 - (rr - (b->r - 3 * u)) / 2); if (a <= 0) continue;
-    uint32_t c = mixc(0x4C4C56, 0x17171C,
+    uint32_t c = mixc(0x2C2C33, 0x0E0E11,
                       (int)(clamp01((dy / b->r + 1) / 2) * 255));
     double hx = dx + b->r * 0.35, hy = dy + b->r * 0.4;
     double hd = sqrt(hx * hx + hy * hy);
-    c = mixc(c, 0xFFFFFF, (int)(clamp01(1 - hd / (b->r * 0.75)) * 95));
+    c = mixc(c, 0xFFFFFF, (int)(clamp01(1 - hd / (b->r * 0.75)) * 42));
     if (dy > b->r * 0.55)
       c = mixc(c, 0x000000, (int)(clamp01((dy - b->r * 0.55) / (b->r * 0.45)) * 80));
     if (pressed) c = mixc(c, 0x000000, 80);
@@ -363,9 +363,9 @@ static void start_pill(const Btn *b, int pressed, int alpha) {
       double dist = sqrt(ex * ex + vv * vv) - rad;
       double a = clamp01(0.5 - dist / 2); if (a <= 0) continue;
       if (!pass) { blend_px(i, j, 0x000000, (int)(a * alpha * 0.45)); continue; }
-      uint32_t c = mixc(accent_top(), accent_bot(),
+      uint32_t c = mixc(0xEDEDE8, 0xA9A9A4,
                         (int)(clamp01((vv / rad + 1) / 2) * 255));
-      if (vv < -rad * 0.45) c = mixc(c, 0xFFFFFF, 70);
+      if (vv < -rad * 0.45) c = mixc(c, 0xFFFFFF, 40);
       if (pressed) c = mixc(c, 0x000000, 80);
       blend_px(i, j, c, (int)(a * alpha));
     }
@@ -380,12 +380,11 @@ static void draw_dpad(int w, int h, int alpha) {
       double dx = i + 0.5 - cx, dy = j + 0.5 - cy;
       double rr = sqrt(dx * dx + dy * dy);
       double a = clamp01(0.5 - (rr - dr) / 2); if (a <= 0) continue;
-      uint32_t c = darkish()
-        ? mixc(0x33333B, 0x45454E, (int)(clamp01((dy / dr + 1) / 2) * 255))
-        : mixc(0x9D9DA4, 0xC8C8CE, (int)(clamp01((dy / dr + 1) / 2) * 255));
+      uint32_t c = mixc(0x141418, 0x24242B,
+                        (int)(clamp01((dy / dr + 1) / 2) * 255));
       if (rr > dr - 7 * u)
-        c = mixc(c, dy < 0 ? 0x5F5F68 : 0xFFFFFF,
-                 (int)(clamp01((rr - (dr - 7 * u)) / (7 * u)) * 70));
+        c = mixc(c, dy < 0 ? 0x3A3A42 : 0x6A6A72,
+                 (int)(clamp01((rr - (dr - 7 * u)) / (7 * u)) * 55));
       blend_px(i, j, c, (int)(a * 255));
     }
   }
@@ -407,7 +406,7 @@ static void draw_dpad(int w, int h, int alpha) {
       double dist = v < hz ? v : hz;
       double a = clamp01(0.5 - dist / 2); if (a <= 0) continue;
       if (!pass) { blend_px(i, j, 0x000000, (int)(a * alpha * 0.45)); continue; }
-      uint32_t c = mixc(0x484850, 0x222228,
+      uint32_t c = mixc(0x2E2E35, 0x141418,
                         (int)(clamp01((py - (cy - ext)) / (2 * ext)) * 255));
       if (tl > 0) {
         double along = ((px - cx) * tx + (py - cy) * ty) / ext;
@@ -417,13 +416,13 @@ static void draw_dpad(int w, int h, int alpha) {
       if (dist > -3 * u) {
         double band = clamp01(1 + dist / (3 * u));
         double topness = clamp01(1 - (py - (ky - ext)) / (18 * u));
-        c = mixc(c, 0xFFFFFF, (int)(band * topness * 60));
+        c = mixc(c, 0xFFFFFF, (int)(band * topness * 32));
       }
       blend_px(i, j, c, (int)(a * alpha));
     }
   }
-  fill_circle_grad(kx, ky, 10 * u, 0x2B2B33, 0x3D3D46, alpha);
-  fill_circle_grad(kx, ky - 1 * u, 6 * u, 0x22222A, 0x33333C, alpha);
+  fill_circle_grad(kx, ky, 10 * u, 0x1A1A1F, 0x2A2A31, alpha);
+  fill_circle_grad(kx, ky - 1 * u, 6 * u, 0x121216, 0x222228, alpha);
   /* Genesis pad markings (user photo): small dark arrows in the four
    * DIAGONAL quadrants between the cross arms, pointing diagonally
    * out -- not at the horizontal/vertical arm ends. Stationary on
@@ -523,7 +522,7 @@ static void draw_menu(int w, int h, int mode) {
       on = g_set.swipe; snprintf(label, sizeof label, "SWIPE %s", on ? "ON" : "OFF");
     } else snprintf(label, sizeof label, "EDIT LAYOUT");
     if (on) fill_rrect(x, y, rw, rh, 14 * u, accent_top(), accent_bot(), 0, 1, alpha);
-    else if (darkish()) fill_rrect(x, y, rw, rh, 14 * u, 0x55555F, 0x38383F, 0, 1, alpha);
+    else if (darkish()) fill_rrect(x, y, rw, rh, 14 * u, 0x2C2C33, 0x1A1A1F, 0, 1, alpha);
     else fill_rrect(x, y, rw, rh, 14 * u, 0xE2E2E6, 0xB2B2B9, 0, 1, alpha);
     int cy = y + rh / 2 - (mode == SHELL_SETTINGS && i == SET_OPACITY ? 9 * u : 0);
     draw_text_fit(x + rw / 2, cy, label, 42 * u, rw - 18 * u,
