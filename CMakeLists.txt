@@ -2,6 +2,12 @@ cmake_minimum_required(VERSION 3.20)
 project(Sonic1Genesis C CXX)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
+# Engine/title/shell use GNU extensions (typeof) and POSIX decls
+# (popen/readlink/clock_gettime/strdup) that strict -std=c11 hides;
+# modern Xcode clang errors on the implicit declarations.
+set(CMAKE_C_EXTENSIONS ON)
+set(CMAKE_CXX_EXTENSIONS ON)
+add_compile_definitions(_DARWIN_C_SOURCE=1)
 add_library(sonic_shell STATIC src/sonic_shell.c)
 target_include_directories(sonic_shell PUBLIC src)
 
@@ -69,7 +75,7 @@ if(APPLE AND CMAKE_SYSTEM_NAME STREQUAL "iOS")
 
   target_include_directories(Sonic1Genesis PRIVATE
     src ios
-    "${CMAKE_BINARY_DIR}/sdl-include"
+    "${CMAKE_BINARY_DIR}/sdl-include" "${CMAKE_BINARY_DIR}/sdl-include/SDL2"
     "${ENGINE}/components"
     "${SONIC_ENGINE_DIR}/game"
     "${RUNNER}" "${RUNNER}/include" "${RUNNER}/video" "${RUNNER}/audio"

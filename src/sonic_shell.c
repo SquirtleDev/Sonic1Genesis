@@ -15,7 +15,7 @@ static int g_pressed_btn = -1;      /* face/start/top button index */
 static int g_pressed_dir = 0;       /* dpad direction bits held */
 static int g_edit_group = -1, g_edit_last_x, g_edit_last_y;
 /* cheat macro queue: (mask, frames) steps */
-static struct { uint16_t mask; int frames; } g_macro[24];
+static struct MacroStep { uint16_t mask; int frames; } g_macro[24];
 static int g_macro_len = 0, g_macro_pos = 0, g_macro_left = 0;
 
 void sonic_shell_log(const char *fmt, ...) {
@@ -607,8 +607,8 @@ void sonic_shell_render_overlay(uint32_t *fb, int fb_w, int fb_h) {
 static void queue_macro(const uint16_t *seq, int n) {
   g_macro_len = 0; g_macro_pos = 0; g_macro_left = 0;
   for (int i = 0; i < n && g_macro_len < 22; i++) {
-    g_macro[g_macro_len++] = (typeof(g_macro[0])){ seq[i], 10 };
-    g_macro[g_macro_len++] = (typeof(g_macro[0])){ 0, 8 };
+    g_macro[g_macro_len++] = (struct MacroStep){ seq[i], 10 };
+    g_macro[g_macro_len++] = (struct MacroStep){ 0, 8 };
   }
   sonic_shell_log("[cheat] macro queued steps=%d", n);
 }
