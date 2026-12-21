@@ -267,8 +267,10 @@ static int layout(Btn *b, int w, int h) {
 static void dpad_center(int w, int h, int *cx, int *cy, int *r) {
   int u = h / 390; if (u < 1) u = 1;
   int sb = sidebar_w(w, h);
-  *r = 56 * u; if (*r + 12 * u > sb / 2) *r = sb / 2 - 12 * u;
-  *cx = clampi(sb / 2 + g_set.dx[0], *r + 12 * u, sb - *r - 12 * u);
+  /* margin r+22u: dish (r+12u) plus red arrows OUTSIDE the ring
+   * (tip at r+22u) must stay fully inside the bar, even dragged */
+  *r = 54 * u; if (*r + 22 * u > sb / 2) *r = sb / 2 - 22 * u;
+  *cx = clampi(sb / 2 + g_set.dx[0], *r + 22 * u, sb - *r - 22 * u);
   *cy = h - 108 * u + g_set.dy[0];
 }
 /* ---------- palette (SNES shell, Genesis pad colors) ---------- */
@@ -436,12 +438,12 @@ static void draw_dpad(int w, int h, int alpha) {
     fill_triangle(txp, typ, bxp + px * wid, byp + py * wid,
                   bxp - px * wid, byp - py * wid, 0x101014, alpha);
   }
-  /* Red triangle arrows in the OUTER RING of the dish at cardinal
-   * up/down/left/right, pointing outward, like the real pad. Ring
-   * band is between the cross tips (ext) and the dish edge
-   * (ext + 12u); triangles sit in that band, fully inside the bar. */
+  /* Red triangle arrows OUTSIDE the ring: cardinal up/down/left/
+   * right, pointing outward, bases just past the dish edge
+   * (ext + 12u), tips at ext + 22u -- on the shell around the dish,
+   * not in the ring band. dpad_center margin keeps tips in the bar. */
   {
-    double dist = ext + 6 * u, len = 11 * u, wid = 7 * u;
+    double dist = ext + 17.5 * u, len = 9 * u, wid = 7 * u;
     const double dirs[4][2] = { {0,-1}, {0,1}, {-1,0}, {1,0} };
     for (int q = 0; q < 4; q++) {
       double dx = dirs[q][0], dy = dirs[q][1];
@@ -456,13 +458,7 @@ static void draw_dpad(int w, int h, int alpha) {
 static void draw_controls(int w, int h) {
   draw_shells(w, h);
   int alpha = 255 * g_set.opacity / 100;
-  /* red arc swoosh behind A/B/C like the Genesis pad shell */
   Btn b[8]; int n = layout(b, w, h);
-  if (g_set.style != STYLE_NONE) {
-    int u = h / 390; if (u < 1) u = 1;
-    stroke_segment(b[2].x - 6 * u, b[2].y + b[2].r + 9 * u, b[4].x + 6 * u,
-                   b[4].y + b[4].r + 9 * u, 5 * u, accent_bot(), 200);
-  }
   draw_dpad(w, h, alpha);
   for (int i = 0; i < n; i++) {
     if (g_mode == SHELL_EDIT && (b[i].action == 1 || b[i].action == 2)) continue;
