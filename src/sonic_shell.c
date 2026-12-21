@@ -422,11 +422,36 @@ static void draw_dpad(int w, int h, int alpha) {
   }
   fill_circle_grad(kx, ky, 10 * u, 0x2B2B33, 0x3D3D46, alpha);
   fill_circle_grad(kx, ky - 1 * u, 6 * u, 0x22222A, 0x33333C, alpha);
-  double ar = ext - 8 * u, aw = 9 * u, ah = 15 * u;
-  fill_triangle(kx, ky - ar, kx - aw, ky - ar + ah, kx + aw, ky - ar + ah, 0x17171D, alpha);
-  fill_triangle(kx, ky + ar, kx - aw, ky + ar - ah, kx + aw, ky + ar - ah, 0x17171D, alpha);
-  fill_triangle(kx - ar, ky, kx - ar + ah, ky - aw, kx - ar + ah, ky + aw, 0x17171D, alpha);
-  fill_triangle(kx + ar, ky, kx + ar - ah, ky - aw, kx + ar - ah, ky + aw, 0x17171D, alpha);
+  /* Genesis pad markings (user photo): small dark arrows in the four
+   * DIAGONAL quadrants between the cross arms, pointing diagonally
+   * out -- not at the horizontal/vertical arm ends. Stationary on
+   * the dish floor, so they use cx/cy, not the tilting kx/ky. */
+  for (int q = 0; q < 4; q++) {
+    double sx = (q & 1) ? 1 : -1, sy = (q & 2) ? 1 : -1;
+    double dx = sx * 0.7071, dy = sy * 0.7071;   /* diagonal direction */
+    double px = -dy, py = dx;                    /* perpendicular */
+    double dist = ext * 0.71, len = 12 * u, wid = 6 * u;
+    double txp = cx + dx * (dist + len / 2), typ = cy + dy * (dist + len / 2);
+    double bxp = cx + dx * (dist - len / 2), byp = cy + dy * (dist - len / 2);
+    fill_triangle(txp, typ, bxp + px * wid, byp + py * wid,
+                  bxp - px * wid, byp - py * wid, 0x101014, alpha);
+  }
+  /* Red triangle arrows in the OUTER RING of the dish at cardinal
+   * up/down/left/right, pointing outward, like the real pad. Ring
+   * band is between the cross tips (ext) and the dish edge
+   * (ext + 12u); triangles sit in that band, fully inside the bar. */
+  {
+    double dist = ext + 6 * u, len = 11 * u, wid = 7 * u;
+    const double dirs[4][2] = { {0,-1}, {0,1}, {-1,0}, {1,0} };
+    for (int q = 0; q < 4; q++) {
+      double dx = dirs[q][0], dy = dirs[q][1];
+      double px = -dy, py = dx;
+      double txp = cx + dx * (dist + len / 2), typ = cy + dy * (dist + len / 2);
+      double bxp = cx + dx * (dist - len / 2), byp = cy + dy * (dist - len / 2);
+      fill_triangle(txp, typ, bxp + px * wid, byp + py * wid,
+                    bxp - px * wid, byp - py * wid, 0xE8231A, alpha);
+    }
+  }
 }
 static void draw_controls(int w, int h) {
   draw_shells(w, h);
