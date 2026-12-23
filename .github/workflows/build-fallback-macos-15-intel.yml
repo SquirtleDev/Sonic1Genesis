@@ -1,0 +1,142 @@
+name: Build Genesis IPA (macos-15-intel fallback)
+# Manual only. Fetches pinned segagenesisrecomp engine + Sonic title,
+# applies the iOS overlay patch, and builds the playable game app
+# (engine + title + touch overlay, interpreter-only, no ROM and no
+# ROM-generated code in CI) for arm64 iOS, publishing an unsigned
+# IPA to Releases.
+# Sign/install with your own method, launch, import your own
+# Sonic 1 REV00 ROM (.md/.bin/.gen) on first launch.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned Genesis engine + apply iOS overlay patch
+        run: |
+          sh scripts/fetch-engine.sh engine
+          python3 scripts/patch-engine-ios.py engine
+          # Stubs must compile against the real engine headers.
+          cc -fsyntax-only -DSONIC_ENGINE_HEADERS \
+            -Iengine/segagenesisrecomp/runner/include \
+            -Iengine/segagenesisrecomp/runner \
+            src/sonic_dispatch_stub.c src/sonic_layout_stub.c
+          test ! -e engine/game/sonic.bin
+          test -f engine/segagenesisrecomp/external/SDL2/include/SDL.h
+          grep -q SONIC_IOS_OVERLAY_PATCHED \
+            engine/segagenesisrecomp/runner/main.c
+          echo "engine fetched+patched, stubs compile, no ROM in CI"
+      - name: Configure (iOS arm64)
+        run: >
+          cmake -S . -B build-ios -G Xcode
+          -DCMAKE_SYSTEM_NAME=iOS
+          -DCMAKE_OSX_SYSROOT=iphoneos
+          -DCMAKE_OSX_ARCHITECTURES=arm64
+          -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0
+          -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO
+          -DSONIC_ENGINE_DIR=$PWD/engine
+      - name: Build
+        run: |
+          set -o pipefail
+          cmake --build build-ios --config Release --target Sonic1Genesis -- -sdk iphoneos CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log
+      - name: Surface build errors
+        if: failure()
+        run: |
+          echo '## First build errors' >> "$GITHUB_STEP_SUMMARY"
+          grep -E 'error:|fatal error' build.log | head -50 >> "$GITHUB_STEP_SUMMARY" || true
+          grep -E 'error:|fatal error' build.log | head -50 || true
+      - name: Upload build log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+      # Artifact/log downloads need auth; a prerelease asset is
+      # public, so the next failure is readable without signing in.
+      - name: Publish build log (failure only)
+        if: failure()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-log-${{ github.run_number }}
+          name: Build log — run ${{ github.run_number }} (failed)
+          prerelease: true
+          body: |
+            Build failed. First errors are in build.log.
+          files: build.log
+          fail_on_unmatched_files: false
+      - name: Package unsigned IPA
+        run: |
+          APP=$(find build-ios -path '*Release-iphoneos*' -name '*.app' -type d | head -1)
+          test -n "$APP" || APP=$(find build-ios -name '*.app' -type d | head -1)
+          test -n "$APP"
+          echo "app bundle: $APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/Sonic1Genesis.app
+          BUNDLE=Payload/Sonic1Genesis.app
+          python3 - "$BUNDLE/Info.plist" <<'PYEOF'
+          import plistlib, os, sys
+          path = sys.argv[1]
+          try:
+              with open(path, 'rb') as f: info = plistlib.load(f)
+          except Exception:
+              info = {}
+          info.update({
+              'CFBundleExecutable': 'Sonic1Genesis',
+              'CFBundleName': 'Sonic1Genesis',
+              'CFBundleDisplayName': 'Sonic 1',
+              'CFBundleIdentifier': 'com.sonic1.genesis',
+              'CFBundlePackageType': 'APPL',
+              'CFBundleInfoDictionaryVersion': '6.0',
+              'CFBundleShortVersionString': '1.0',
+              'CFBundleVersion': os.environ.get('GITHUB_RUN_NUMBER', '1'),
+              'LSRequiresIPhoneOS': True,
+              'UIRequiresFullScreen': True,
+              'UISupportedInterfaceOrientations': [
+                  'UIInterfaceOrientationLandscapeLeft',
+                  'UIInterfaceOrientationLandscapeRight'],
+              'CFBundleIcons': {'CFBundlePrimaryIcon': {
+                  'CFBundleIconFiles': ['AppIcon60x60', 'AppIcon76x76',
+                                        'AppIcon83.5x83.5', 'AppIcon1024'],
+                  'UIPrerenderedIcon': True}},
+              'UIFileSharingEnabled': True,
+              'LSSupportsOpeningDocumentsInPlace': True,
+          })
+          with open(path, 'wb') as f: plistlib.dump(info, f)
+          print('Info.plist keys:', sorted(info))
+          PYEOF
+          # Cover option 4 icon (ios/make_icon.py, embedded base64)
+          python3 ios/make_icon.py "$BUNDLE/AppIcon1024.png" 1024
+          python3 ios/make_icon.py "$BUNDLE/AppIcon60x60@2x.png" 120
+          python3 ios/make_icon.py "$BUNDLE/AppIcon60x60@3x.png" 180
+          python3 ios/make_icon.py "$BUNDLE/AppIcon76x76@2x.png" 152
+          python3 ios/make_icon.py "$BUNDLE/AppIcon83.5x83.5@2x.png" 167
+          test -f "$BUNDLE/AppIcon1024.png"
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$BUNDLE/Info.plist")
+          echo "CFBundleExecutable=$EXEC"
+          test -n "$EXEC"
+          test -f "$BUNDLE/$EXEC"
+          chmod +x "$BUNDLE/$EXEC"
+          ls -la "$BUNDLE"
+          zip -r Sonic1Genesis.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sonic1Genesis
+          path: Sonic1Genesis.ipa
+      - name: Publish IPA to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Sonic 1 Genesis — build ${{ github.run_number }}
+          body: |
+            Unsigned `Sonic1Genesis.ipa` (bundle ID `com.sonic1.genesis`, app version 1.0 = REV00).
+            Sign/install with your own method, launch, and import your own
+            Sonic the Hedgehog REV00 (USA/Europe) ROM (.md/.bin/.gen) on first launch.
+            Playable build: segagenesisrecomp engine + touch overlay, interpreter-only.
+            No ROM is included. If it crashes, send GENESIS.log from
+            Files > On My iPhone > Sonic 1.
+          files: Sonic1Genesis.ipa
+          fail_on_unmatched_files: true
